@@ -1,0 +1,237 @@
+<Window x:Class="StudyLock.LockWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="StudyLock — وضع القفل"
+        WindowStyle="None"
+        WindowState="Maximized"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="False"
+        Background="#000000"
+        Foreground="#F8FAFC"
+        FlowDirection="RightToLeft"
+        FontFamily="Segoe UI">
+
+    <Grid Margin="40">
+        <!-- Main Countdown Panel -->
+        <StackPanel x:Name="CountdownPanel"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+            <TextBlock x:Name="SubjectTitleText"
+                       Text=""
+                       FontSize="24"
+                       FontWeight="Medium"
+                       Foreground="#94A3B8"
+                       HorizontalAlignment="Center"
+                       Margin="0,0,0,18" />
+
+            <TextBlock x:Name="TimerText"
+                       Text="00:00"
+                       FontSize="128"
+                       FontWeight="Bold"
+                       FontFamily="Consolas"
+                       FlowDirection="LeftToRight"
+                       Foreground="#FFFFFF"
+                       HorizontalAlignment="Center" />
+
+            <TextBlock x:Name="LockHintText"
+                       Text="وضع التركيز الصارم مفعّل — استمر حتى نهاية الوقت"
+                       FontSize="15"
+                       Foreground="#475569"
+                       HorizontalAlignment="Center"
+                       Margin="0,24,0,0" />
+        </StackPanel>
+
+        <!-- End-of-Timer Options Panel (ONLY 2 choices) -->
+        <Border x:Name="TimeUpPanel"
+                Visibility="Collapsed"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="500"
+                Background="#0C111A"
+                BorderBrush="#1E293B"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="36">
+            <StackPanel>
+                <TextBlock Text="انتهى وقت الجلسة"
+                           FontSize="28"
+                           FontWeight="Bold"
+                           Foreground="#FFFFFF"
+                           HorizontalAlignment="Center" />
+
+                <TextBlock x:Name="TimeUpSummaryText"
+                           Text=""
+                           FontSize="15"
+                           Foreground="#94A3B8"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           Margin="0,10,0,28" />
+
+                <!-- Option 1: Extend Time -->
+                <Border Background="#090D14"
+                        BorderBrush="#1E293B"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="20"
+                        Margin="0,0,0,16">
+                    <StackPanel>
+                        <TextBlock Text="إضافة وقت إضافي"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   Foreground="#F1F5F9"
+                                   Margin="0,0,0,12" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="12" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <TextBox x:Name="ExtraMinutesTextBox"
+                                     Grid.Column="0"
+                                     Style="{StaticResource ModernTextBoxStyle}"
+                                     Text="15"
+                                     FontFamily="Consolas"
+                                     FlowDirection="LeftToRight"
+                                     HorizontalContentAlignment="Right"
+                                     MaxLength="3"
+                                     KeyDown="ExtraMinutesTextBox_KeyDown" />
+
+                            <Button Grid.Column="2"
+                                    Content="تمديد الجلسة"
+                                    Style="{StaticResource PrimaryButtonStyle}"
+                                    Padding="22,11"
+                                    Click="ExtendSessionButton_Click" />
+                        </Grid>
+
+                        <TextBlock x:Name="ExtendErrorText"
+                                   Text=""
+                                   FontSize="12"
+                                   Foreground="#FCA5A5"
+                                   Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Option 2: Finish & Save -->
+                <Button Content="إنهاء وحفظ الجلسة"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        FontSize="15"
+                        Padding="24,13"
+                        Click="FinishAndSaveButton_Click" />
+            </StackPanel>
+        </Border>
+
+        <!-- Emergency Math Unlock Challenge Overlay -->
+        <Border x:Name="EmergencyPanel"
+                Visibility="Collapsed"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Width="460"
+                Background="#0C111A"
+                BorderBrush="#334155"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="32">
+            <StackPanel>
+                <TextBlock Text="فك القفل الطارئ"
+                           FontSize="22"
+                           FontWeight="Bold"
+                           Foreground="#FFFFFF"
+                           HorizontalAlignment="Center" />
+
+                <TextBlock Text="حل المسألة الرياضية التالية لفتح القفل. أي إجابة خاطئة تولّد مسألة جديدة فوراً."
+                           FontSize="13"
+                           Foreground="#94A3B8"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,8,0,22"
+                           LineHeight="20" />
+
+                <Border Background="#05070B"
+                        BorderBrush="#1E293B"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="20,18"
+                        Margin="0,0,0,18">
+                    <TextBlock x:Name="MathExpressionText"
+                               Text="(47 × 18) + 365"
+                               FontSize="30"
+                               FontWeight="Bold"
+                               FontFamily="Consolas"
+                               FlowDirection="LeftToRight"
+                               Foreground="#FFFFFF"
+                               HorizontalAlignment="Center" />
+                </Border>
+
+                <TextBox x:Name="MathAnswerTextBox"
+                         Style="{StaticResource ModernTextBoxStyle}"
+                         FontSize="20"
+                         FontFamily="Consolas"
+                         FlowDirection="LeftToRight"
+                         HorizontalContentAlignment="Center"
+                         KeyDown="MathAnswerTextBox_KeyDown" />
+
+                <TextBlock x:Name="MathErrorText"
+                           Text=""
+                           FontSize="13"
+                           Foreground="#FCA5A5"
+                           HorizontalAlignment="Center"
+                           Margin="0,10,0,18"
+                           MinHeight="18" />
+
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="0"
+                            Content="تأكيد"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Click="ConfirmEmergencyUnlock_Click" />
+
+                    <Button Grid.Column="2"
+                            Content="إلغاء"
+                            Style="{StaticResource SecondaryButtonStyle}"
+                            Click="CancelEmergencyUnlock_Click" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- Small Emergency Unlock Trigger in Corner -->
+        <Button x:Name="EmergencyTriggerButton"
+                Content="فك قفل طارئ"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Bottom"
+                Background="Transparent"
+                Foreground="#475569"
+                BorderBrush="#1E293B"
+                BorderThickness="1"
+                Padding="14,7"
+                FontSize="12"
+                Cursor="Hand"
+                Click="EmergencyTriggerButton_Click">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="border"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="6"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center"
+                                          VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="#475569" />
+                            <Setter Property="Foreground" Value="#CBD5E1" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Button.Template>
+        </Button>
+    </Grid>
+</Window>

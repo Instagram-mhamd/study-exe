@@ -1,0 +1,6 @@
+{
+  "name": "StudyLock — قفل الدراسة للويندوز",
+  "description": "تطبيق سطح مكتب أصلي لنظام ويندوز (C# WPF / .NET 8.0) مع وضع القفل الصارم Win32، وتحدي رياضي لفك القفل الطارئ، وسجل جلسات محلي، وملف بناء GitHub Actions، مع معاينة تفاعلية مباشرة.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
