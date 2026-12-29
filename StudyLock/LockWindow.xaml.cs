@@ -3,6 +3,7 @@ using System.Media;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 using StudyLock.Models;
 using StudyLock.Services;
@@ -11,9 +12,15 @@ namespace StudyLock;
 
 public partial class LockWindow : Window
 {
-    private const double FloatingBarHeight = 45;
+    private const double FloatingBarLogicalHeight = 45;
+
+    private const string GeminiKey = "gemini";
     private const string GeminiUrl = "https://gemini.google.com";
+
+    private const string NotebookLmKey = "notebooklm";
     private const string NotebookLmUrl = "https://notebooklm.google.com";
+
+    private const string AiStudioKey = "aistudio";
     private const string AiStudioUrl = "https://aistudio.google.com";
 
     private readonly string _subject;
@@ -50,7 +57,8 @@ public partial class LockWindow : Window
         };
         _countdownTimer.Tick += CountdownTimer_Tick;
 
-        // Monitor every 500ms that only allowed Chrome sites (Gemini, NotebookLM, Google AI Studio) remain open
+        // Monitors every 500ms: captures pending Chrome window, keeps active site full-size below bar,
+        // and closes any unauthorized Chrome tabs/windows immediately.
         _chromeMonitorTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(500)
@@ -60,6 +68,12 @@ public partial class LockWindow : Window
         Loaded += LockWindow_Loaded;
         Closing += LockWindow_Closing;
         PreviewKeyDown += LockWindow_PreviewKeyDown;
+    }
+
+    private int GetBarPhysicalHeightPx()
+    {
+        DpiScale dpi = VisualTreeHelper.GetDpi(this);
+        return Math.Max(45, (int)Math.Ceiling(FloatingBarLogicalHeight * dpi.DpiScaleY));
     }
 
     private void LockWindow_Loaded(object sender, RoutedEventArgs e)
@@ -72,8 +86,8 @@ public partial class LockWindow : Window
         _countdownTimer.Start();
         _chromeMonitorTimer.Start();
 
-        // Automatically open Gemini on session start in real Google Chrome (Default profile, app mode)
-        OpenAllowedSite(GeminiUrl, GeminiNavButton);
+        // Automatically open (or reuse if already running) Gemini docked below the 45px bar
+        OpenOrSwitchSite(GeminiKey, GeminiUrl, GeminiNavButton);
     }
 
     private void LockWindow_Closing(object? sender, CancelEventArgs e)
@@ -105,20 +119,17 @@ public partial class LockWindow : Window
         Left = 0;
         Top = 0;
         Width = SystemParameters.PrimaryScreenWidth;
-        Height = FloatingBarHeight;
+        Height = FloatingBarLogicalHeight;
         Topmost = true;
-        NativeLockService.EnsureTopmostNoActivate(_windowHandle);
+        NativeLockService.PinTopBarNoActivate(_windowHandle, GetBarPhysicalHeightPx());
     }
 
     private void ExpandToFullScreenOverlay()
     {
         _isExpandedOverlay = true;
         WindowState = WindowState.Normal;
-        Left = 0;
-        Top = 0;
-        Width = SystemParameters.PrimaryScreenWidth;
-        Height = SystemParameters.PrimaryScreenHeight;
         Topmost = true;
+        NativeLockService.PinWindowFullScreen(_windowHandle);
         Activate();
     }
 
@@ -129,31 +140,32 @@ public partial class LockWindow : Window
             return;
         }
 
-        // Keep the 45px bar pinned above Chrome without stealing keyboard focus while typing
+        int barHeightPx = GetBarPhysicalHeightPx();
+
         if (!_isExpandedOverlay)
         {
             NativeLockService.EnsureTopmostNoActivate(_windowHandle);
         }
 
-        NativeLockService.EnforceAllowedChromeWindows();
+        NativeLockService.MonitorAndEnforceChromeWindows(barHeightPx, _isExpandedOverlay);
     }
 
     private void GeminiNavButton_Click(object sender, RoutedEventArgs e)
     {
-        OpenAllowedSite(GeminiUrl, GeminiNavButton);
+        OpenOrSwitchSite(GeminiKey, GeminiUrl, GeminiNavButton);
     }
 
     private void NotebookLmNavButton_Click(object sender, RoutedEventArgs e)
     {
-        OpenAllowedSite(NotebookLmUrl, NotebookLmNavButton);
+        OpenOrSwitchSite(NotebookLmKey, NotebookLmUrl, NotebookLmNavButton);
     }
 
     private void AiStudioNavButton_Click(object sender, RoutedEventArgs e)
     {
-        OpenAllowedSite(AiStudioUrl, AiStudioNavButton);
+        OpenOrSwitchSite(AiStudioKey, AiStudioUrl, AiStudioNavButton);
     }
 
-    private void OpenAllowedSite(string url, System.Windows.Controls.Button activeButton)
+    private void OpenOrSwitchSite(string siteKey, string url, System.Windows.Controls.Button activeButton)
     {
         var defaultStyle = (Style)FindResource("TopBarSiteButtonStyle");
         var activeStyle = (Style)FindResource("TopBarSiteButtonActiveStyle");
@@ -163,8 +175,9 @@ public partial class LockWindow : Window
         AiStudioNavButton.Style = defaultStyle;
         activeButton.Style = activeStyle;
 
-        bool launched = NativeLockService.LaunchChromeApp(url);
-        if (!launched)
+        int barHeightPx = GetBarPhysicalHeightPx();
+        bool ok = NativeLockService.SwitchOrLaunchChromeSite(siteKey, url, barHeightPx);
+        if (!ok)
         {
             MessageBox.Show(
                 "تعذّر تشغيل متصفح Google Chrome. تأكد من تثبيته على الجهاز ثم حاول مجدداً.",
@@ -172,6 +185,9 @@ public partial class LockWindow : Window
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
+
+        // Ensure the 45px bar stays strictly above the newly focused Chrome window
+        NativeLockService.EnsureTopmostNoActivate(_windowHandle);
     }
 
     private void CountdownTimer_Tick(object? sender, EventArgs e)
@@ -280,6 +296,8 @@ public partial class LockWindow : Window
         TimeUpOverlay.Visibility = Visibility.Collapsed;
         FloatingBarPanel.Visibility = Visibility.Visible;
         PositionAsTopFloatingBar();
+        NativeLockService.RestoreActiveSiteWindow(GetBarPhysicalHeightPx());
+        NativeLockService.EnsureTopmostNoActivate(_windowHandle);
 
         UpdateTimerDisplay();
         _countdownTimer.Start();
@@ -313,6 +331,8 @@ public partial class LockWindow : Window
         {
             FloatingBarPanel.Visibility = Visibility.Visible;
             PositionAsTopFloatingBar();
+            NativeLockService.RestoreActiveSiteWindow(GetBarPhysicalHeightPx());
+            NativeLockService.EnsureTopmostNoActivate(_windowHandle);
         }
     }
 

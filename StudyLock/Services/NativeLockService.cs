@@ -32,22 +32,26 @@ public sealed class NativeLockService
     private const uint LLKHF_ALTDOWN = 0x20;
     private const uint WM_CLOSE = 0x0010;
 
+    private static readonly IntPtr HWND_TOP = IntPtr.Zero;
     private static readonly IntPtr HWND_TOPMOST = new(-1);
     private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
+    private const uint SWP_SHOWWINDOW = 0x0040;
+
+    private const int SM_CXSCREEN = 0;
+    private const int SM_CYSCREEN = 1;
 
     private const int SW_HIDE = 0;
     private const int SW_SHOW = 5;
+    private const int SW_RESTORE = 9;
 
-    private static readonly string[] AllowedChromeTitleKeywords =
+    private static readonly Dictionary<string, string[]> SiteKeywords = new(StringComparer.OrdinalIgnoreCase)
     {
-        "gemini",
-        "جيميني",
-        "notebooklm",
-        "google ai studio",
-        "ai studio",
-        "aistudio"
+        ["gemini"] = new[] { "gemini", "جيميني" },
+        ["notebooklm"] = new[] { "notebooklm" },
+        ["aistudio"] = new[] { "google ai studio", "ai studio", "aistudio" }
     };
 
     private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
@@ -57,6 +61,13 @@ public sealed class NativeLockService
     private static readonly LowLevelKeyboardProc KeyboardProcDelegate = HookCallback;
     private static IntPtr _hookId = IntPtr.Zero;
     private static readonly HashSet<IntPtr> HiddenTaskbarHandles = new();
+    private static readonly Dictionary<string, IntPtr> SiteWindowHandles = new(StringComparer.OrdinalIgnoreCase);
+
+    private static string? _activeSiteKey;
+    private static string? _pendingSiteKey;
+    private static HashSet<IntPtr> _handlesBeforeLaunch = new();
+    private static DateTime _pendingLaunchUtc = DateTime.MinValue;
+
     private static DispatcherTimer? _taskManagerWatcher;
     private static readonly object StateLock = new();
     private static bool _isLocked;
@@ -85,41 +96,151 @@ public sealed class NativeLockService
     }
 
     /// <summary>
-    /// Launches real Google Chrome using the "Default" profile in locked app mode (no address bar).
+    /// Switches to the already-open Chrome app window for the requested site (zero reload, zero duplicates).
+    /// Only launches a new Chrome process if no existing window for that site exists.
+    /// Docks the active Chrome window full-width directly below the floating top bar and hides inactive ones.
     /// </summary>
-    public static bool LaunchChromeApp(string url)
+    public static bool SwitchOrLaunchChromeSite(string siteKey, string url, int barHeightPx)
     {
-        try
+        lock (StateLock)
         {
-            string chromePath = FindChromeExecutablePath();
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = chromePath,
-                Arguments = $"--profile-directory=\"Default\" --app=\"{url}\"",
-                UseShellExecute = true
-            };
+            _activeSiteKey = siteKey;
 
-            Process.Start(startInfo);
-            return true;
-        }
-        catch
-        {
-            return false;
+            // 1. Try reusing the tracked handle first
+            IntPtr existingHandle = GetValidTrackedHandle(siteKey);
+
+            // 2. If not tracked or stale, try discovering an already-open Chrome window for this site
+            if (existingHandle == IntPtr.Zero)
+            {
+                existingHandle = FindExistingChromeWindowForSite(siteKey);
+                if (existingHandle != IntPtr.Zero)
+                {
+                    SiteWindowHandles[siteKey] = existingHandle;
+                }
+            }
+
+            if (existingHandle != IntPtr.Zero)
+            {
+                _pendingSiteKey = null;
+                HideOtherManagedWindows(siteKey);
+                DockAndFocusWindow(existingHandle, barHeightPx);
+                return true;
+            }
+
+            // 3. Guard against double-clicking while this exact site is already launching
+            if (string.Equals(_pendingSiteKey, siteKey, StringComparison.OrdinalIgnoreCase) &&
+                (DateTime.UtcNow - _pendingLaunchUtc).TotalSeconds < 6)
+            {
+                return true;
+            }
+
+            // 4. Hide currently visible site windows so the desktop stays clean during launch
+            HideOtherManagedWindows(siteKey);
+
+            // Snapshot existing Chrome windows so we can capture the exact newly spawned handle
+            _handlesBeforeLaunch = GetAllChromeTopLevelWindows();
+            _pendingSiteKey = siteKey;
+            _pendingLaunchUtc = DateTime.UtcNow;
+
+            return LaunchChromeAppWithBounds(url, barHeightPx);
         }
     }
 
     /// <summary>
-    /// Ensures only Chrome windows belonging to Gemini, NotebookLM, or Google AI Studio stay open.
-    /// Any other Chrome tab/window is closed immediately via WM_CLOSE.
+    /// Re-shows and re-docks the currently active site window after dismissing an overlay (e.g. Cancel emergency unlock).
     /// </summary>
-    public static void EnforceAllowedChromeWindows()
+    public static void RestoreActiveSiteWindow(int barHeightPx)
+    {
+        lock (StateLock)
+        {
+            if (string.IsNullOrEmpty(_activeSiteKey))
+            {
+                return;
+            }
+
+            IntPtr hwnd = GetValidTrackedHandle(_activeSiteKey);
+            if (hwnd != IntPtr.Zero)
+            {
+                HideOtherManagedWindows(_activeSiteKey);
+                DockAndFocusWindow(hwnd, barHeightPx);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Called periodically on the UI timer to:
+    /// 1) Capture newly launched Chrome site window handles and dock them immediately.
+    /// 2) Keep the active Chrome window full-width/full-height below the 45px bar (prevents shrinking).
+    /// 3) Close any unauthorized visible Chrome window/tab immediately via WM_CLOSE.
+    /// </summary>
+    public static void MonitorAndEnforceChromeWindows(int barHeightPx, bool lockOverlaysActive)
     {
         if (!_isLocked)
         {
             return;
         }
 
+        lock (StateLock)
+        {
+            // Clean up any stale handles whose windows were closed by the user
+            List<string> staleKeys = SiteWindowHandles
+                .Where(kvp => kvp.Value == IntPtr.Zero || !IsWindow(kvp.Value))
+                .Select(kvp => kvp.Key)
+                .ToList();
+            foreach (string key in staleKeys)
+            {
+                SiteWindowHandles.Remove(key);
+            }
+
+            // Capture newly spawned Chrome app window if a site launch is pending
+            if (!string.IsNullOrEmpty(_pendingSiteKey))
+            {
+                if ((DateTime.UtcNow - _pendingLaunchUtc).TotalSeconds > 12)
+                {
+                    _pendingSiteKey = null;
+                    _handlesBeforeLaunch.Clear();
+                }
+                else
+                {
+                    IntPtr captured = TryCapturePendingLaunchWindow(_pendingSiteKey);
+                    if (captured != IntPtr.Zero)
+                    {
+                        string siteKey = _pendingSiteKey;
+                        SiteWindowHandles[siteKey] = captured;
+                        _pendingSiteKey = null;
+                        _handlesBeforeLaunch.Clear();
+
+                        if (string.Equals(_activeSiteKey, siteKey, StringComparison.OrdinalIgnoreCase) && !lockOverlaysActive)
+                        {
+                            HideOtherManagedWindows(siteKey);
+                            DockAndFocusWindow(captured, barHeightPx);
+                        }
+                        else
+                        {
+                            ShowWindow(captured, SW_HIDE);
+                        }
+                    }
+                }
+            }
+
+            // Keep the active site window full-size directly beneath the 45px top bar (avoid shrinking/overlapping)
+            if (!lockOverlaysActive && !string.IsNullOrEmpty(_activeSiteKey))
+            {
+                IntPtr activeHwnd = GetValidTrackedHandle(_activeSiteKey);
+                if (activeHwnd != IntPtr.Zero)
+                {
+                    EnsureDockedBelowBarIfNeeded(activeHwnd, barHeightPx);
+                }
+            }
+        }
+
+        // Enforce that no unauthorized visible Chrome windows stay open
         uint currentPid = (uint)Environment.ProcessId;
+        HashSet<IntPtr> trackedHandlesSnapshot;
+        lock (StateLock)
+        {
+            trackedHandlesSnapshot = new HashSet<IntPtr>(SiteWindowHandles.Values);
+        }
 
         EnumWindows((hWnd, _) =>
         {
@@ -134,31 +255,33 @@ public sealed class NativeLockService
                 return true;
             }
 
-            var className = new StringBuilder(64);
-            if (GetClassName(hWnd, className, className.Capacity) == 0 ||
-                className.ToString() != "Chrome_WidgetWin_1")
+            if (!IsChromeTopLevelWindow(hWnd, windowPid))
             {
                 return true;
             }
 
-            if (!IsChromeProcess(windowPid))
+            // Never touch our intentionally tracked site windows while they are still initializing
+            string title = GetWindowTitle(hWnd);
+            if (string.IsNullOrWhiteSpace(title))
             {
                 return true;
             }
-
-            int titleLength = GetWindowTextLength(hWnd);
-            if (titleLength <= 0)
-            {
-                // Ignore empty/initializing windows while the page starts loading
-                return true;
-            }
-
-            var titleBuilder = new StringBuilder(titleLength + 1);
-            GetWindowText(hWnd, titleBuilder, titleBuilder.Capacity);
-            string title = titleBuilder.ToString().Trim();
 
             if (!IsAllowedChromeTitle(title))
             {
+                // If an unauthorized site opened inside a tracked handle or a new window, close it immediately
+                if (trackedHandlesSnapshot.Contains(hWnd))
+                {
+                    lock (StateLock)
+                    {
+                        var keyToRemove = SiteWindowHandles.FirstOrDefault(x => x.Value == hWnd).Key;
+                        if (!string.IsNullOrEmpty(keyToRemove))
+                        {
+                            SiteWindowHandles.Remove(keyToRemove);
+                        }
+                    }
+                }
+
                 PostMessage(hWnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
             }
 
@@ -167,8 +290,32 @@ public sealed class NativeLockService
     }
 
     /// <summary>
-    /// Pins the floating bar above Chrome without stealing keyboard focus while typing.
+    /// Pins the floating bar to exact pixel coordinates across the top of the primary monitor
+    /// without stealing keyboard focus while typing in Chrome.
     /// </summary>
+    public static void PinTopBarNoActivate(IntPtr windowHandle, int barHeightPx)
+    {
+        if (windowHandle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+        SetWindowPos(windowHandle, HWND_TOPMOST, 0, 0, screenWidth, barHeightPx, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    public static void PinWindowFullScreen(IntPtr windowHandle)
+    {
+        if (windowHandle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+        int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+        SetWindowPos(windowHandle, HWND_TOPMOST, 0, 0, screenWidth, screenHeight, SWP_SHOWWINDOW);
+    }
+
     public static void EnsureTopmostNoActivate(IntPtr windowHandle)
     {
         if (windowHandle != IntPtr.Zero)
@@ -180,6 +327,7 @@ public sealed class NativeLockService
     /// <summary>
     /// Idempotent emergency restoration called on normal unlock, emergency unlock,
     /// app exit, Windows session end, or unhandled exception.
+    /// Restores any hidden managed Chrome windows so nothing stays invisible after exiting.
     /// </summary>
     public static void EmergencyRestoreSystem()
     {
@@ -188,8 +336,318 @@ public sealed class NativeLockService
             StopTaskManagerWatcher();
             UninstallKeyboardHook();
             RestoreAllTaskbars();
+            RestoreManagedChromeWindows();
             _isLocked = false;
+            _activeSiteKey = null;
+            _pendingSiteKey = null;
+            _handlesBeforeLaunch.Clear();
         }
+    }
+
+    private static bool LaunchChromeAppWithBounds(string url, int barHeightPx)
+    {
+        try
+        {
+            int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+            int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+            int contentHeight = Math.Max(400, screenHeight - barHeightPx);
+
+            string chromePath = FindChromeExecutablePath();
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = chromePath,
+                Arguments = $"--profile-directory=\"Default\" --app=\"{url}\" --window-position=0,{barHeightPx} --window-size={screenWidth},{contentHeight}",
+                UseShellExecute = true
+            };
+
+            Process.Start(startInfo);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static IntPtr GetValidTrackedHandle(string siteKey)
+    {
+        if (SiteWindowHandles.TryGetValue(siteKey, out IntPtr hwnd) && hwnd != IntPtr.Zero && IsWindow(hwnd))
+        {
+            return hwnd;
+        }
+
+        SiteWindowHandles.Remove(siteKey);
+        return IntPtr.Zero;
+    }
+
+    private static IntPtr FindExistingChromeWindowForSite(string siteKey)
+    {
+        if (!SiteKeywords.TryGetValue(siteKey, out string[]? keywords))
+        {
+            return IntPtr.Zero;
+        }
+
+        IntPtr found = IntPtr.Zero;
+        uint currentPid = (uint)Environment.ProcessId;
+
+        // EnumWindows checks BOTH visible and intentionally hidden managed windows
+        EnumWindows((hWnd, _) =>
+        {
+            if (hWnd == IntPtr.Zero)
+            {
+                return true;
+            }
+
+            GetWindowThreadProcessId(hWnd, out uint windowPid);
+            if (windowPid == 0 || windowPid == currentPid)
+            {
+                return true;
+            }
+
+            if (!IsChromeTopLevelWindow(hWnd, windowPid))
+            {
+                return true;
+            }
+
+            string title = GetWindowTitle(hWnd);
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                return true;
+            }
+
+            string lower = title.ToLowerInvariant();
+            foreach (string keyword in keywords)
+            {
+                if (lower.Contains(keyword))
+                {
+                    found = hWnd;
+                    return false; // Stop enumerating
+                }
+            }
+
+            return true;
+        }, IntPtr.Zero);
+
+        return found;
+    }
+
+    private static HashSet<IntPtr> GetAllChromeTopLevelWindows()
+    {
+        var handles = new HashSet<IntPtr>();
+        uint currentPid = (uint)Environment.ProcessId;
+
+        EnumWindows((hWnd, _) =>
+        {
+            if (hWnd == IntPtr.Zero)
+            {
+                return true;
+            }
+
+            GetWindowThreadProcessId(hWnd, out uint windowPid);
+            if (windowPid == 0 || windowPid == currentPid)
+            {
+                return true;
+            }
+
+            if (IsChromeTopLevelWindow(hWnd, windowPid))
+            {
+                handles.Add(hWnd);
+            }
+
+            return true;
+        }, IntPtr.Zero);
+
+        return handles;
+    }
+
+    private static IntPtr TryCapturePendingLaunchWindow(string siteKey)
+    {
+        // First, always prefer an exact title match for the requested site
+        // so fast switching between Gemini/NotebookLM/AI Studio never mismatches handles.
+        IntPtr byTitle = FindExistingChromeWindowForSite(siteKey);
+        if (byTitle != IntPtr.Zero && !SiteWindowHandles.Values.Contains(byTitle))
+        {
+            return byTitle;
+        }
+
+        // Wait briefly for the page title to populate before binding blindly
+        if ((DateTime.UtcNow - _pendingLaunchUtc).TotalSeconds < 2.5)
+        {
+            return IntPtr.Zero;
+        }
+
+        uint currentPid = (uint)Environment.ProcessId;
+        IntPtr candidate = IntPtr.Zero;
+
+        EnumWindows((hWnd, _) =>
+        {
+            if (hWnd == IntPtr.Zero || !IsWindowVisible(hWnd))
+            {
+                return true;
+            }
+
+            if (_handlesBeforeLaunch.Contains(hWnd) || SiteWindowHandles.Values.Contains(hWnd))
+            {
+                return true;
+            }
+
+            GetWindowThreadProcessId(hWnd, out uint windowPid);
+            if (windowPid == 0 || windowPid == currentPid)
+            {
+                return true;
+            }
+
+            if (!IsChromeTopLevelWindow(hWnd, windowPid))
+            {
+                return true;
+            }
+
+            string title = GetWindowTitle(hWnd);
+            if (!string.IsNullOrWhiteSpace(title) && !IsAllowedChromeTitle(title))
+            {
+                return true;
+            }
+
+            candidate = hWnd;
+            return false;
+        }, IntPtr.Zero);
+
+        return candidate;
+    }
+
+    private static void HideOtherManagedWindows(string keepSiteKey)
+    {
+        foreach (KeyValuePair<string, IntPtr> entry in SiteWindowHandles)
+        {
+            if (string.Equals(entry.Key, keepSiteKey, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (entry.Value != IntPtr.Zero && IsWindow(entry.Value) && IsWindowVisible(entry.Value))
+            {
+                ShowWindow(entry.Value, SW_HIDE);
+            }
+        }
+    }
+
+    private static void RestoreManagedChromeWindows()
+    {
+        foreach (IntPtr hwnd in SiteWindowHandles.Values)
+        {
+            if (hwnd != IntPtr.Zero && IsWindow(hwnd))
+            {
+                ShowWindow(hwnd, SW_SHOW);
+            }
+        }
+
+        SiteWindowHandles.Clear();
+    }
+
+    private static void DockAndFocusWindow(IntPtr hWnd, int barHeightPx)
+    {
+        if (hWnd == IntPtr.Zero || !IsWindow(hWnd))
+        {
+            return;
+        }
+
+        if (IsIconic(hWnd))
+        {
+            ShowWindow(hWnd, SW_RESTORE);
+        }
+        else if (!IsWindowVisible(hWnd))
+        {
+            ShowWindow(hWnd, SW_SHOW);
+        }
+
+        int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+        int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+        int targetHeight = Math.Max(400, screenHeight - barHeightPx);
+
+        SetWindowPos(hWnd, HWND_TOP, 0, barHeightPx, screenWidth, targetHeight, SWP_SHOWWINDOW);
+
+        // Reliably bring the switched Chrome app window to the foreground on Windows 10/11
+        IntPtr foreground = GetForegroundWindow();
+        uint foreThread = foreground != IntPtr.Zero ? GetWindowThreadProcessId(foreground, out _) : 0;
+        uint currentThread = GetCurrentThreadId();
+        bool attached = false;
+
+        try
+        {
+            if (foreThread != 0 && foreThread != currentThread)
+            {
+                attached = AttachThreadInput(currentThread, foreThread, true);
+            }
+
+            BringWindowToTop(hWnd);
+            SetForegroundWindow(hWnd);
+        }
+        finally
+        {
+            if (attached)
+            {
+                AttachThreadInput(currentThread, foreThread, false);
+            }
+        }
+    }
+
+    private static void EnsureDockedBelowBarIfNeeded(IntPtr hWnd, int barHeightPx)
+    {
+        if (IsIconic(hWnd))
+        {
+            ShowWindow(hWnd, SW_RESTORE);
+        }
+
+        if (!IsWindowVisible(hWnd))
+        {
+            ShowWindow(hWnd, SW_SHOW);
+        }
+
+        int screenWidth = GetSystemMetrics(SM_CXSCREEN);
+        int screenHeight = GetSystemMetrics(SM_CYSCREEN);
+        int targetHeight = Math.Max(400, screenHeight - barHeightPx);
+
+        if (GetWindowRect(hWnd, out RECT rect))
+        {
+            int currentWidth = rect.Right - rect.Left;
+            int currentHeight = rect.Bottom - rect.Top;
+
+            bool needsResizeOrMove =
+                Math.Abs(rect.Left) > 8 ||
+                Math.Abs(rect.Top - barHeightPx) > 8 ||
+                Math.Abs(currentWidth - screenWidth) > 16 ||
+                Math.Abs(currentHeight - targetHeight) > 16;
+
+            if (needsResizeOrMove)
+            {
+                SetWindowPos(hWnd, HWND_TOP, 0, barHeightPx, screenWidth, targetHeight, SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            }
+        }
+    }
+
+    private static bool IsChromeTopLevelWindow(IntPtr hWnd, uint windowPid)
+    {
+        var className = new StringBuilder(64);
+        if (GetClassName(hWnd, className, className.Capacity) == 0 ||
+            className.ToString() != "Chrome_WidgetWin_1")
+        {
+            return false;
+        }
+
+        return IsChromeProcess(windowPid);
+    }
+
+    private static string GetWindowTitle(IntPtr hWnd)
+    {
+        int titleLength = GetWindowTextLength(hWnd);
+        if (titleLength <= 0)
+        {
+            return string.Empty;
+        }
+
+        var titleBuilder = new StringBuilder(titleLength + 1);
+        GetWindowText(hWnd, titleBuilder, titleBuilder.Capacity);
+        return titleBuilder.ToString().Trim();
     }
 
     private static bool IsAllowedChromeTitle(string title)
@@ -205,11 +663,14 @@ public sealed class NativeLockService
             return false;
         }
 
-        foreach (string keyword in AllowedChromeTitleKeywords)
+        foreach (string[] keywords in SiteKeywords.Values)
         {
-            if (lower.Contains(keyword))
+            foreach (string keyword in keywords)
             {
-                return true;
+                if (lower.Contains(keyword))
+                {
+                    return true;
+                }
             }
         }
 
@@ -329,7 +790,6 @@ public sealed class NativeLockService
             HiddenTaskbarHandles.Add(primaryTray);
         }
 
-        // Also hide secondary monitor taskbars if present
         EnumWindows((hWnd, _) =>
         {
             var className = new StringBuilder(64);
@@ -356,7 +816,6 @@ public sealed class NativeLockService
 
         HiddenTaskbarHandles.Clear();
 
-        // Extra safeguard: ensure primary Shell_TrayWnd is visible even if tracked list was empty
         IntPtr primaryTray = FindWindow("Shell_TrayWnd", null);
         if (primaryTray != IntPtr.Zero)
         {
@@ -425,6 +884,15 @@ public sealed class NativeLockService
         public IntPtr dwExtraInfo;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
 
@@ -438,8 +906,14 @@ public sealed class NativeLockService
     [DllImport("kernel32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern IntPtr GetModuleHandle(string? lpModuleName);
 
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetrics(int nIndex);
 
     [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern IntPtr FindWindow(string lpClassName, string? lpWindowName);
@@ -450,7 +924,34 @@ public sealed class NativeLockService
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsIconic(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, [MarshalAs(UnmanagedType.Bool)] bool fAttach);
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
