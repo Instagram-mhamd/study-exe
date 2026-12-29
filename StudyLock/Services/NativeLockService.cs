@@ -14,18 +14,41 @@ public sealed class NativeLockService
     private const int WM_SYSKEYUP = 0x0105;
 
     private const int VK_TAB = 0x09;
-    private const int VK_ESCAPE = 0x1B;
+    private const int VK_SHIFT = 0x10;
     private const int VK_CONTROL = 0x11;
     private const int VK_MENU = 0x12; // Alt
+    private const int VK_ESCAPE = 0x1B;
+    private const int VK_D = 0x44;
+    private const int VK_L = 0x4C;
+    private const int VK_M = 0x4D;
+    private const int VK_N = 0x4E;
+    private const int VK_T = 0x54;
     private const int VK_LWIN = 0x5B;
     private const int VK_RWIN = 0x5C;
     private const int VK_APPS = 0x5D;
     private const int VK_F4 = 0x73;
+    private const int VK_F6 = 0x75;
 
     private const uint LLKHF_ALTDOWN = 0x20;
+    private const uint WM_CLOSE = 0x0010;
+
+    private static readonly IntPtr HWND_TOPMOST = new(-1);
+    private const uint SWP_NOSIZE = 0x0001;
+    private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_NOACTIVATE = 0x0010;
 
     private const int SW_HIDE = 0;
     private const int SW_SHOW = 5;
+
+    private static readonly string[] AllowedChromeTitleKeywords =
+    {
+        "gemini",
+        "جيميني",
+        "notebooklm",
+        "google ai studio",
+        "ai studio",
+        "aistudio"
+    };
 
     private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
     private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
@@ -62,6 +85,99 @@ public sealed class NativeLockService
     }
 
     /// <summary>
+    /// Launches real Google Chrome using the "Default" profile in locked app mode (no address bar).
+    /// </summary>
+    public static bool LaunchChromeApp(string url)
+    {
+        try
+        {
+            string chromePath = FindChromeExecutablePath();
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = chromePath,
+                Arguments = $"--profile-directory=\"Default\" --app=\"{url}\"",
+                UseShellExecute = true
+            };
+
+            Process.Start(startInfo);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Ensures only Chrome windows belonging to Gemini, NotebookLM, or Google AI Studio stay open.
+    /// Any other Chrome tab/window is closed immediately via WM_CLOSE.
+    /// </summary>
+    public static void EnforceAllowedChromeWindows()
+    {
+        if (!_isLocked)
+        {
+            return;
+        }
+
+        uint currentPid = (uint)Environment.ProcessId;
+
+        EnumWindows((hWnd, _) =>
+        {
+            if (hWnd == IntPtr.Zero || !IsWindowVisible(hWnd))
+            {
+                return true;
+            }
+
+            GetWindowThreadProcessId(hWnd, out uint windowPid);
+            if (windowPid == 0 || windowPid == currentPid)
+            {
+                return true;
+            }
+
+            var className = new StringBuilder(64);
+            if (GetClassName(hWnd, className, className.Capacity) == 0 ||
+                className.ToString() != "Chrome_WidgetWin_1")
+            {
+                return true;
+            }
+
+            if (!IsChromeProcess(windowPid))
+            {
+                return true;
+            }
+
+            int titleLength = GetWindowTextLength(hWnd);
+            if (titleLength <= 0)
+            {
+                // Ignore empty/initializing windows while the page starts loading
+                return true;
+            }
+
+            var titleBuilder = new StringBuilder(titleLength + 1);
+            GetWindowText(hWnd, titleBuilder, titleBuilder.Capacity);
+            string title = titleBuilder.ToString().Trim();
+
+            if (!IsAllowedChromeTitle(title))
+            {
+                PostMessage(hWnd, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+            }
+
+            return true;
+        }, IntPtr.Zero);
+    }
+
+    /// <summary>
+    /// Pins the floating bar above Chrome without stealing keyboard focus while typing.
+    /// </summary>
+    public static void EnsureTopmostNoActivate(IntPtr windowHandle)
+    {
+        if (windowHandle != IntPtr.Zero)
+        {
+            SetWindowPos(windowHandle, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        }
+    }
+
+    /// <summary>
     /// Idempotent emergency restoration called on normal unlock, emergency unlock,
     /// app exit, Windows session end, or unhandled exception.
     /// </summary>
@@ -74,6 +190,63 @@ public sealed class NativeLockService
             RestoreAllTaskbars();
             _isLocked = false;
         }
+    }
+
+    private static bool IsAllowedChromeTitle(string title)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            return true;
+        }
+
+        string lower = title.ToLowerInvariant();
+        if (lower.Contains("new tab") || lower.Contains("علامة تبويب جديدة"))
+        {
+            return false;
+        }
+
+        foreach (string keyword in AllowedChromeTitleKeywords)
+        {
+            if (lower.Contains(keyword))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsChromeProcess(uint pid)
+    {
+        try
+        {
+            using Process process = Process.GetProcessById((int)pid);
+            return string.Equals(process.ProcessName, "chrome", StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string FindChromeExecutablePath()
+    {
+        string[] candidates =
+        {
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Google\Chrome\Application\chrome.exe"),
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Google\Chrome\Application\chrome.exe"),
+            System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"Google\Chrome\Application\chrome.exe")
+        };
+
+        foreach (string path in candidates)
+        {
+            if (!string.IsNullOrEmpty(path) && System.IO.File.Exists(path))
+            {
+                return path;
+            }
+        }
+
+        return "chrome.exe";
     }
 
     private static void InstallKeyboardHook()
@@ -106,12 +279,10 @@ public sealed class NativeLockService
         if (nCode >= 0 && _isLocked)
         {
             int message = wParam.ToInt32();
-            bool isKeyEvent = message == WM_KEYDOWN ||
-                              message == WM_SYSKEYDOWN ||
-                              message == WM_KEYUP ||
-                              message == WM_SYSKEYUP;
+            bool isKeyDown = message == WM_KEYDOWN || message == WM_SYSKEYDOWN;
+            bool isKeyUp = message == WM_KEYUP || message == WM_SYSKEYUP;
 
-            if (isKeyEvent)
+            if (isKeyDown || isKeyUp)
             {
                 var hookStruct = Marshal.PtrToStructure<KBDLLHOOKSTRUCT>(lParam);
                 int vkCode = (int)hookStruct.vkCode;
@@ -119,17 +290,25 @@ public sealed class NativeLockService
                 bool altDown = (hookStruct.flags & LLKHF_ALTDOWN) != 0 ||
                                (GetAsyncKeyState(VK_MENU) & 0x8000) != 0;
                 bool ctrlDown = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0;
+                bool shiftDown = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 
                 // Block Windows keys (Left/Right) and Menu key on both press and release
                 bool isWindowsKey = vkCode == VK_LWIN || vkCode == VK_RWIN || vkCode == VK_APPS;
 
-                // Block Alt+Tab, Alt+Esc, Alt+F4
-                bool isAltCombo = altDown && (vkCode == VK_TAB || vkCode == VK_ESCAPE || vkCode == VK_F4);
+                // Block Alt+Tab, Alt+Esc, Alt+F4, Alt+D (Chrome address bar)
+                bool isAltCombo = altDown && (vkCode == VK_TAB || vkCode == VK_ESCAPE || vkCode == VK_F4 || vkCode == VK_D);
 
-                // Block Ctrl+Esc and Ctrl+Shift+Esc
+                // Block Ctrl+Esc / Ctrl+Shift+Esc
                 bool isCtrlEscape = ctrlDown && vkCode == VK_ESCAPE;
 
-                if (isWindowsKey || isAltCombo || isCtrlEscape)
+                // Block Chrome shortcuts: Ctrl+T, Ctrl+N (and Ctrl+Shift+N), Ctrl+Shift+M, Ctrl+L, F6
+                bool isChromeShortcut = isKeyDown && (
+                    vkCode == VK_F6 ||
+                    (ctrlDown && (vkCode == VK_T || vkCode == VK_N || vkCode == VK_L)) ||
+                    (ctrlDown && shiftDown && vkCode == VK_M)
+                );
+
+                if (isWindowsKey || isAltCombo || isCtrlEscape || isChromeShortcut)
                 {
                     return (IntPtr)1; // Suppress key event
                 }
@@ -269,8 +448,29 @@ public sealed class NativeLockService
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
 
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+
     [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
     private static extern int GetClassName(IntPtr hWnd, StringBuilder lpClassName, int nMaxCount);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    private static extern int GetWindowTextLength(IntPtr hWnd);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    private static extern int GetWindowText(IntPtr hWnd, StringBuilder lpString, int nMaxCount);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint uFlags);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

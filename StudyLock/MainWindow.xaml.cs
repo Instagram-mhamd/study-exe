@@ -8,25 +8,44 @@ namespace StudyLock;
 public partial class MainWindow : Window
 {
     private readonly SessionStorageService _storageService = new();
+    private List<StudySession> _allSessions = new();
 
     public MainWindow()
     {
         InitializeComponent();
-        StoragePathText.Text = $"مسار ملف السجل: {_storageService.FilePath}";
+        StoragePathText.Text = _storageService.FilePath;
         LoadHistory();
     }
 
     private void LoadHistory()
     {
-        List<StudySession> sessions = _storageService.LoadSessions();
-        SessionsDataGrid.ItemsSource = sessions;
+        _allSessions = _storageService.LoadSessions();
 
-        TotalSessionsText.Text = sessions.Count.ToString();
-        TotalMinutesText.Text = sessions.Sum(s => s.DurationMinutes).ToString();
+        TotalSessionsText.Text = _allSessions.Count.ToString();
+        TotalMinutesText.Text = _allSessions.Sum(s => s.DurationMinutes).ToString();
 
-        EmptyStatePanel.Visibility = sessions.Count == 0
+        ApplySearchFilter();
+    }
+
+    private void ApplySearchFilter()
+    {
+        string query = SearchTextBox.Text.Trim();
+        List<StudySession> filtered = string.IsNullOrEmpty(query)
+            ? _allSessions
+            : _allSessions
+                .Where(s => s.Subject.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                            s.ExitReason.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+        SessionsDataGrid.ItemsSource = filtered;
+        EmptyStatePanel.Visibility = filtered.Count == 0
             ? Visibility.Visible
             : Visibility.Collapsed;
+    }
+
+    private void SearchTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ApplySearchFilter();
     }
 
     private void PresetButton_Click(object sender, RoutedEventArgs e)

@@ -9,19 +9,19 @@
 @layer base {
   html {
     font-family: var(--font-sans);
-    background-color: #090C11;
-    color: #F1F5F9;
+    background-color: #111113;
+    color: #EDEDEF;
     color-scheme: dark;
   }
 
   body {
-    background-color: #090C11;
-    color: #F1F5F9;
+    background-color: #111113;
+    color: #EDEDEF;
     overflow-x: hidden;
   }
 
   * {
-    border-color: #1D2535;
+    border-color: #26262A;
   }
 }
 
@@ -29,21 +29,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle custom dark scrollbar */
+/* Native-feeling neutral graphite scrollbars */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  background: #0B0F16;
+  background: #111113;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #243045;
+  background: #2C2C32;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #334361;
+  background: #3F3F46;
 }

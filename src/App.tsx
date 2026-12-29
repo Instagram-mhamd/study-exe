@@ -105,63 +105,62 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#090C11] text-[#F1F5F9] flex flex-col">
-      {/* Clean 3-zone Top Navigation Bar */}
-      <header className="sticky top-0 z-30 bg-[#090C11]/95 backdrop-blur-sm border-b border-[#1D2535]">
-        <div className="max-w-[1240px] mx-auto px-6 h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Brand Wordmark */}
-          <a
-            href="#top"
-            onClick={(e) => {
-              e.preventDefault();
-              setActiveView('simulator');
-            }}
-            className="text-lg font-bold tracking-tight text-white whitespace-nowrap shrink-0"
-          >
-            StudyLock
-          </a>
+    <div className="h-screen bg-[#111113] text-[#EDEDEF] flex flex-col overflow-hidden">
+      {/* Compact Native Workbench Top Bar */}
+      <header className="h-12 shrink-0 bg-[#141416] border-b border-[#26262A] px-4 sm:px-5 flex items-center justify-between gap-8">
+        {/* Zone 1: Brand Wordmark */}
+        <a
+          href="#top"
+          onClick={(e) => {
+            e.preventDefault();
+            setActiveView('simulator');
+          }}
+          className="text-sm font-semibold tracking-tight text-[#EDEDEF] whitespace-nowrap shrink-0"
+          dir="ltr"
+        >
+          StudyLock
+        </a>
 
-          {/* Zone 2: Navigation Links */}
-          <nav className="flex items-center gap-6 text-sm font-medium">
-            <button
-              type="button"
-              onClick={() => setActiveView('simulator')}
-              className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeView === 'simulator'
-                  ? 'border-blue-500 text-white'
-                  : 'border-transparent text-[#94A3B8] hover:text-white'
-              }`}
-            >
-              معاينة التطبيق
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveView('files')}
-              className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeView === 'files'
-                  ? 'border-blue-500 text-white'
-                  : 'border-transparent text-[#94A3B8] hover:text-white'
-              }`}
-            >
-              ملفات المشروع
-            </button>
-          </nav>
-
-          {/* Zone 3: Single Primary Action */}
+        {/* Zone 2: Minimal Nav Links */}
+        <nav className="flex items-center gap-6 text-[13px] font-medium h-full">
           <button
             type="button"
-            onClick={() => void handleDownloadProjectZip()}
-            disabled={isExporting}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => setActiveView('simulator')}
+            className={`h-full border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeView === 'simulator'
+                ? 'border-[#EDEDEF] text-[#EDEDEF]'
+                : 'border-transparent text-[#A1A1AA] hover:text-[#EDEDEF]'
+            }`}
           >
-            <Download className="w-4 h-4" />
-            <span>{isExporting ? 'جارٍ التجهيز...' : 'تحميل المشروع ZIP'}</span>
+            المحاكي
           </button>
-        </div>
+          <button
+            type="button"
+            onClick={() => setActiveView('files')}
+            className={`h-full border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              activeView === 'files'
+                ? 'border-[#EDEDEF] text-[#EDEDEF]'
+                : 'border-transparent text-[#A1A1AA] hover:text-[#EDEDEF]'
+            }`}
+          >
+            ملفات المشروع
+          </button>
+        </nav>
+
+        {/* Zone 3: Single Primary Action */}
+        <button
+          type="button"
+          onClick={() => void handleDownloadProjectZip()}
+          disabled={isExporting}
+          className="flex items-center gap-1.5 h-8 px-3.5 rounded-[5px] bg-[#F4F4F5] hover:bg-[#E4E4E7] disabled:opacity-50 text-[#0B0B0D] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          <Download className="w-3.5 h-3.5" />
+          <span>{isExporting ? 'جارٍ التجهيز...' : 'تحميل ZIP'}</span>
+        </button>
       </header>
 
-      {/* Main Content */}
-      <main id="top" className="flex-1 max-w-[1240px] w-full mx-auto px-6 py-8">
+      {/* Edge-to-Edge Workbench Canvas */}
+      <main id="top" className="flex-1 min-h-0 flex flex-col overflow-hidden">
         {activeView === 'simulator' ? (
           <SimulatorView
             sessions={sessions}
@@ -174,15 +173,7 @@ export default function App() {
         )}
       </main>
 
-      {/* Quiet Footer */}
-      <footer className="border-t border-[#1D2535] py-5">
-        <div className="max-w-[1240px] mx-auto px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#64748B]">
-          <span>StudyLock · C# WPF (.NET 8.0) · Win32 Kiosk Lock</span>
-          <span dir="ltr" className="font-mono">win-x64 · PublishSingleFile</span>
-        </div>
-      </footer>
-
-      {/* Active Fullscreen Lock Simulation */}
+      {/* Active Floating Top Bar Lock Overlay */}
       {activeLock && (
         <LockScreenOverlay
           subject={activeLock.subject}

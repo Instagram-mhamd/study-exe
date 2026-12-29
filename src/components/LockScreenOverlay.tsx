@@ -15,6 +15,14 @@ interface LockScreenOverlayProps {
   }) => void;
 }
 
+const ALLOWED_SITES = [
+  { name: 'Gemini', url: 'https://gemini.google.com' },
+  { name: 'NotebookLM', url: 'https://notebooklm.google.com' },
+  { name: 'Google AI Studio', url: 'https://aistudio.google.com' },
+] as const;
+
+type AllowedSiteName = (typeof ALLOWED_SITES)[number]['name'];
+
 export function LockScreenOverlay({
   subject,
   initialSeconds,
@@ -28,6 +36,7 @@ export function LockScreenOverlay({
   const [extraMinutesInput, setExtraMinutesInput] = useState<string>('15');
   const [extendError, setExtendError] = useState<string>('');
 
+  const [activeSite, setActiveSite] = useState<AllowedSiteName>('Gemini');
   const [showEmergency, setShowEmergency] = useState<boolean>(false);
   const [challenge, setChallenge] = useState<MathChallenge | null>(null);
   const [mathInput, setMathInput] = useState<string>('');
@@ -39,7 +48,6 @@ export function LockScreenOverlay({
   const mathInputRef = useRef<HTMLInputElement | null>(null);
   const extraInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Attempt native browser fullscreen gracefully inside preview sandbox
   useEffect(() => {
     const enterFullscreen = async () => {
       try {
@@ -47,7 +55,7 @@ export function LockScreenOverlay({
           await document.documentElement.requestFullscreen();
         }
       } catch {
-        // Sandboxed iframes may block fullscreen API; fixed black overlay covers viewport regardless
+        // Sandboxed iframes may block fullscreen API
       }
     };
 
@@ -60,18 +68,19 @@ export function LockScreenOverlay({
     };
   }, []);
 
-  // Intercept common shortcuts inside web preview to mirror Win32 hook feedback
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
       const blockedCombo =
         event.altKey ||
         event.metaKey ||
-        (event.ctrlKey && event.key === 'Escape') ||
-        (event.altKey && event.key.toLowerCase() === 'f4');
+        event.key === 'F6' ||
+        (event.ctrlKey && ['t', 'n', 'l', 'escape'].includes(key)) ||
+        (event.ctrlKey && event.shiftKey && ['n', 'm'].includes(key));
 
       if (blockedCombo) {
         event.preventDefault();
-        setShortcutNotice('تم اعتراض الاختصار في المعاينة (في ملف .exe يُعطّل على مستوى Win32 API).');
+        setShortcutNotice('تم حظر الاختصار (Win32 Low-Level Hook في تطبيق ويندوز).');
         window.setTimeout(() => setShortcutNotice(''), 2600);
       }
     };
@@ -80,7 +89,6 @@ export function LockScreenOverlay({
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
   }, []);
 
-  // Drift-free countdown timer
   useEffect(() => {
     if (timeUp) return;
 
@@ -169,158 +177,220 @@ export function LockScreenOverlay({
       return;
     }
 
-    // Wrong answer immediately regenerates a brand-new problem
     setChallenge(generateMathChallenge());
     setMathInput('');
-    setMathError('إجابة خاطئة — تم تغيير المسألة الرياضية فوراً.');
+    setMathError('إجابة خاطئة — تم توليد مسألة جديدة.');
     mathInputRef.current?.focus();
   };
 
+  const activeSiteObj = ALLOWED_SITES.find((s) => s.name === activeSite) ?? ALLOWED_SITES[0];
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black text-[#F8FAFC] p-6 select-none"
+      className="fixed inset-0 z-50 flex flex-col bg-[#0B0B0D] text-[#EDEDEF] select-none"
       role="dialog"
       aria-modal="true"
-      aria-label="شاشة القفل الصارم"
+      aria-label="شريط الدراسة المقفل"
     >
-      {/* Active Countdown View */}
+      {/* Topmost 45px Floating Graphite Bar (matches LockWindow.xaml) */}
       {!timeUp && !showEmergency && (
-        <div className="flex flex-col items-center text-center max-w-2xl w-full">
-          <p className="text-xl md:text-2xl font-medium text-[#94A3B8] mb-5">{subject}</p>
-          <p
-            dir="ltr"
-            className="font-mono font-bold tracking-tight text-white tabular-nums leading-none text-7xl sm:text-8xl md:text-[128px]"
-          >
-            {formatTimer(remainingSeconds)}
-          </p>
-          <p className="text-sm text-[#64748B] mt-7">
-            وضع التركيز الصارم مفعّل — استمر حتى وصول العداد إلى 00:00
-          </p>
-          {shortcutNotice && (
-            <p className="text-xs text-[#94A3B8] mt-4 border border-[#1E293B] bg-[#0B0F17] px-4 py-2 rounded-lg">
-              {shortcutNotice}
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* End-of-Timer Options (strictly 2 options) */}
-      {timeUp && !showEmergency && (
-        <div className="w-full max-w-lg rounded-2xl bg-[#0C111A] border border-[#1E293B] p-8 sm:p-9">
-          <h2 className="text-2xl sm:text-3xl font-bold text-white text-center">
-            انتهى وقت الجلسة
-          </h2>
-          <p className="text-sm sm:text-base text-[#94A3B8] text-center mt-2.5 mb-7">
-            أتممت {initialMinutes + extendedMinutes} دقيقة في مادة «{subject}». اختر إجراءً للمتابعة:
-          </p>
-
-          <div className="rounded-xl bg-[#090D14] border border-[#1E293B] p-5 mb-4">
-            <label
-              htmlFor="extra-minutes-input"
-              className="block text-sm font-semibold text-[#F1F5F9] mb-3"
-            >
-              إضافة وقت إضافي
-            </label>
-            <div className="flex items-stretch gap-3">
-              <input
-                ref={extraInputRef}
-                id="extra-minutes-input"
-                type="number"
-                min={1}
-                max={360}
+        <>
+          <div className="h-[45px] w-full bg-[#111113] border-b border-[#26262A] px-3.5 flex items-center justify-between gap-4 shrink-0">
+            {/* Timer & Subject */}
+            <div className="flex items-center gap-3 min-w-0">
+              <span
                 dir="ltr"
-                value={extraMinutesInput}
-                onChange={(e) => setExtraMinutesInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleExtend();
-                }}
-                className="flex-1 rounded-lg bg-[#05080D] border border-[#2C3950] px-4 py-2.5 text-base font-mono text-white text-right tabular-nums focus:outline-none focus:border-blue-500"
-              />
-              <button
-                type="button"
-                onClick={handleExtend}
-                className="px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="font-mono font-semibold text-base text-[#F4F4F5] tabular-nums whitespace-nowrap"
               >
-                تمديد الجلسة
-              </button>
+                {formatTimer(remainingSeconds)}
+              </span>
+              <span className="h-4 w-px bg-[#2C2C32]" aria-hidden="true" />
+              <span className="text-xs font-medium text-[#A1A1AA] truncate max-w-[180px] sm:max-w-[260px]">
+                {subject}
+              </span>
             </div>
-            {extendError && (
-              <p className="text-xs text-red-300 mt-2.5">{extendError}</p>
+
+            {/* Segmented Site Switcher */}
+            <div
+              className="hidden sm:flex items-center bg-[#0B0B0D] border border-[#242428] rounded-[5px] p-0.5 shrink-0"
+              dir="ltr"
+            >
+              {ALLOWED_SITES.map((site) => (
+                <button
+                  key={site.name}
+                  type="button"
+                  onClick={() => setActiveSite(site.name)}
+                  className={`h-[26px] px-3 rounded-[4px] text-xs transition-colors whitespace-nowrap cursor-pointer ${
+                    activeSite === site.name
+                      ? 'bg-[#2C2C32] text-white font-semibold'
+                      : 'text-[#A1A1AA] hover:text-[#EDEDEF] font-medium'
+                  }`}
+                >
+                  {site.name}
+                </button>
+              ))}
+            </div>
+
+            {/* Subtle Emergency Trigger */}
+            <button
+              type="button"
+              onClick={openEmergencyChallenge}
+              className="h-7 px-3 rounded-[4px] border border-[#2A2A2E] hover:bg-[#2A1517] hover:border-[#5C282B] text-[#A1A1AA] hover:text-[#FCA5A5] text-[11.5px] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              فك قفل طارئ
+            </button>
+          </div>
+
+          {/* Mobile switcher row when screen < 640px */}
+          <div
+            className="sm:hidden flex items-center justify-center gap-1 py-2 px-3 bg-[#141416] border-b border-[#26262A]"
+            dir="ltr"
+          >
+            {ALLOWED_SITES.map((site) => (
+              <button
+                key={site.name}
+                type="button"
+                onClick={() => setActiveSite(site.name)}
+                className={`h-7 px-2.5 rounded-[4px] text-[11px] transition-colors whitespace-nowrap cursor-pointer ${
+                  activeSite === site.name
+                    ? 'bg-[#2C2C32] text-white font-semibold'
+                    : 'text-[#A1A1AA]'
+                }`}
+              >
+                {site.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Simulated Chrome App Viewport Area */}
+          <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-[#0D0D0F]">
+            <p className="text-sm font-medium text-[#EDEDEF]">{activeSiteObj.name}</p>
+            <code
+              dir="ltr"
+              className="mt-3 text-xs font-mono text-[#A1A1AA] bg-[#141416] border border-[#26262A] rounded-[5px] px-4 py-2.5 max-w-full overflow-x-auto"
+            >
+              chrome.exe --profile-directory="Default" --app="{activeSiteObj.url}"
+            </code>
+            <p className="text-xs text-[#71717A] mt-4 max-w-md leading-relaxed">
+              تُفتح نافذة Google Chrome الحقيقية بالملف الشخصي Default أسفل هذا الشريط مباشرة، مع مراقبة النوافذ كل 500ms وحظر اختصارات Chrome والنظام.
+            </p>
+            {shortcutNotice && (
+              <p className="text-xs text-[#D4D4D8] mt-4 border border-[#34343A] bg-[#161618] px-3.5 py-1.5 rounded-[5px]">
+                {shortcutNotice}
+              </p>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={handleFinishNormally}
-            className="w-full py-3 rounded-lg bg-[#151C29] hover:bg-[#1C2536] border border-[#2C3950] text-[#F1F5F9] text-sm font-semibold transition-colors cursor-pointer"
-          >
-            إنهاء وحفظ الجلسة
-          </button>
-        </div>
+        </>
       )}
 
-      {/* Emergency Math Unlock Panel */}
-      {showEmergency && challenge && (
-        <div className="w-full max-w-md rounded-2xl bg-[#0C111A] border border-[#334155] p-8">
-          <h2 className="text-xl font-bold text-white text-center">فك القفل الطارئ</h2>
-          <p className="text-xs sm:text-sm text-[#94A3B8] text-center mt-2 mb-6 leading-relaxed">
-            أدخل الناتج الصحيح للمسألة الرياضية لفتح القفل. أي إجابة خاطئة تولّد مسألة جديدة فوراً.
-          </p>
-
-          <div className="rounded-xl bg-[#05070B] border border-[#1E293B] py-5 px-4 mb-5">
-            <p
-              dir="ltr"
-              className="text-3xl font-bold font-mono text-white text-center tabular-nums"
-            >
-              {challenge.expression} = ?
+      {/* End-of-Timer Overlay */}
+      {timeUp && !showEmergency && (
+        <div className="flex-1 flex items-center justify-center p-6 bg-[#0B0B0D]">
+          <div className="w-full max-w-[440px] rounded-[6px] bg-[#141416] border border-[#2A2A2E] p-7">
+            <h2 className="text-lg font-semibold text-[#EDEDEF]">انتهى وقت الجلسة</h2>
+            <p className="text-[13px] text-[#A1A1AA] mt-1.5 pb-5 border-b border-[#242428]">
+              أتممت {initialMinutes + extendedMinutes} دقيقة في مادة «{subject}».
             </p>
-          </div>
 
-          <input
-            ref={mathInputRef}
-            type="number"
-            dir="ltr"
-            value={mathInput}
-            onChange={(e) => setMathInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') verifyChallenge();
-            }}
-            placeholder="الناتج"
-            className="w-full rounded-lg bg-[#05080D] border border-[#2C3950] px-4 py-3 text-xl font-mono text-white text-center tabular-nums focus:outline-none focus:border-blue-500"
-          />
+            <div className="pt-5">
+              <label
+                htmlFor="extra-minutes-input"
+                className="block text-xs text-[#A1A1AA] mb-2"
+              >
+                تمديد الوقت (دقائق إضافية)
+              </label>
+              <div className="flex items-stretch gap-2">
+                <input
+                  ref={extraInputRef}
+                  id="extra-minutes-input"
+                  type="number"
+                  min={1}
+                  max={360}
+                  dir="ltr"
+                  value={extraMinutesInput}
+                  onChange={(e) => setExtraMinutesInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleExtend();
+                  }}
+                  className="flex-1 h-9 rounded-[5px] bg-[#0D0D0F] border border-[#34343A] px-3 text-sm font-mono text-[#EDEDEF] text-right tabular-nums focus:outline-none focus:border-[#A1A1AA]"
+                />
+                <button
+                  type="button"
+                  onClick={handleExtend}
+                  className="h-9 px-5 rounded-[5px] bg-[#F4F4F5] hover:bg-[#E4E4E7] text-[#0B0B0D] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  تمديد
+                </button>
+              </div>
+              {extendError && (
+                <p className="text-xs text-red-400 mt-2">{extendError}</p>
+              )}
+            </div>
 
-          <p className="text-xs text-red-300 text-center min-h-[20px] mt-3 mb-5">
-            {mathError}
-          </p>
-
-          <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
-              onClick={verifyChallenge}
-              className="py-2.5 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-colors cursor-pointer"
+              onClick={handleFinishNormally}
+              className="w-full h-9 mt-5 rounded-[5px] bg-[#1C1C1F] hover:bg-[#252529] border border-[#34343A] text-[#EDEDEF] text-xs font-medium transition-colors cursor-pointer"
             >
-              تأكيد
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowEmergency(false)}
-              className="py-2.5 px-4 rounded-lg bg-[#151C29] hover:bg-[#1C2536] border border-[#2C3950] text-[#F1F5F9] text-sm font-medium transition-colors cursor-pointer"
-            >
-              إلغاء
+              إنهاء وحفظ الجلسة
             </button>
           </div>
         </div>
       )}
 
-      {/* Subtle corner Emergency Unlock Trigger */}
-      {!timeUp && !showEmergency && (
-        <button
-          type="button"
-          onClick={openEmergencyChallenge}
-          className="fixed bottom-6 left-6 px-3.5 py-2 rounded-md border border-[#1E293B] hover:border-[#475569] text-[#64748B] hover:text-[#CBD5E1] text-xs transition-colors whitespace-nowrap cursor-pointer"
-        >
-          فك قفل طارئ
-        </button>
+      {/* Emergency Math Unlock Overlay */}
+      {showEmergency && challenge && (
+        <div className="flex-1 flex items-center justify-center p-6 bg-[#0B0B0D]">
+          <div className="w-full max-w-[410px] rounded-[6px] bg-[#141416] border border-[#2A2A2E] p-7">
+            <h2 className="text-base font-semibold text-[#EDEDEF]">فك القفل الطارئ</h2>
+            <p className="text-xs text-[#A1A1AA] mt-1.5 mb-5">
+              أدخل الناتج الصحيح للمسألة التالية. أي إجابة خاطئة تولّد مسألة جديدة.
+            </p>
+
+            <div className="rounded-[5px] bg-[#0D0D0F] border border-[#26262A] py-4 px-4 mb-3.5">
+              <p
+                dir="ltr"
+                className="text-2xl font-semibold font-mono text-[#F4F4F5] text-center tabular-nums"
+              >
+                {challenge.expression} = ?
+              </p>
+            </div>
+
+            <input
+              ref={mathInputRef}
+              type="number"
+              dir="ltr"
+              value={mathInput}
+              onChange={(e) => setMathInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') verifyChallenge();
+              }}
+              placeholder="الناتج"
+              className="w-full h-10 rounded-[5px] bg-[#0D0D0F] border border-[#34343A] px-3 text-base font-mono text-[#EDEDEF] text-center tabular-nums focus:outline-none focus:border-[#A1A1AA]"
+            />
+
+            <p className="text-xs text-red-400 text-center min-h-[18px] mt-2 mb-4">
+              {mathError}
+            </p>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={verifyChallenge}
+                className="h-9 rounded-[5px] bg-[#F4F4F5] hover:bg-[#E4E4E7] text-[#0B0B0D] text-xs font-semibold transition-colors cursor-pointer"
+              >
+                تأكيد
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowEmergency(false)}
+                className="h-9 rounded-[5px] bg-[#1C1C1F] hover:bg-[#252529] border border-[#34343A] text-[#EDEDEF] text-xs font-medium transition-colors cursor-pointer"
+              >
+                إلغاء
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

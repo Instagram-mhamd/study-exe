@@ -3,28 +3,32 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              StartupUri="MainWindow.xaml">
     <Application.Resources>
-        <!-- Dark Slate Palette -->
-        <SolidColorBrush x:Key="CanvasBrush" Color="#090C11" />
-        <SolidColorBrush x:Key="SurfaceBrush" Color="#10151F" />
-        <SolidColorBrush x:Key="SurfaceElevatedBrush" Color="#151C29" />
-        <SolidColorBrush x:Key="BorderBrushSubtle" Color="#1D2535" />
-        <SolidColorBrush x:Key="BorderBrushStrong" Color="#2C3950" />
-        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F1F5F9" />
-        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#94A3B8" />
-        <SolidColorBrush x:Key="TextMutedBrush" Color="#64748B" />
-        <SolidColorBrush x:Key="AccentBrush" Color="#2563EB" />
-        <SolidColorBrush x:Key="AccentHoverBrush" Color="#1D4ED8" />
-        <SolidColorBrush x:Key="AccentPressedBrush" Color="#1E40AF" />
-        <SolidColorBrush x:Key="DangerBrush" Color="#DC2626" />
-        <SolidColorBrush x:Key="DangerTextBrush" Color="#FCA5A5" />
+        <!-- Neutral Graphite Workbench Palette -->
+        <SolidColorBrush x:Key="CanvasBrush" Color="#111113" />
+        <SolidColorBrush x:Key="SurfaceBrush" Color="#161618" />
+        <SolidColorBrush x:Key="SurfaceInputBrush" Color="#0D0D0F" />
+        <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#1F1F23" />
+        <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#242429" />
+        <SolidColorBrush x:Key="BorderBrushSubtle" Color="#26262A" />
+        <SolidColorBrush x:Key="BorderBrushStrong" Color="#34343A" />
+        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#EDEDEF" />
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A1A1AA" />
+        <SolidColorBrush x:Key="TextMutedBrush" Color="#71717A" />
+        <SolidColorBrush x:Key="PrimaryFillBrush" Color="#F4F4F5" />
+        <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#E4E4E7" />
+        <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#D4D4D8" />
+        <SolidColorBrush x:Key="PrimaryInkBrush" Color="#0B0B0D" />
+        <SolidColorBrush x:Key="DangerTextBrush" Color="#F87171" />
+        <SolidColorBrush x:Key="DangerBorderBrush" Color="#3F2224" />
+        <SolidColorBrush x:Key="DangerHoverBgBrush" Color="#2A1517" />
 
-        <!-- Primary Action Button -->
+        <!-- High-Contrast Neutral Primary Button -->
         <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource AccentBrush}" />
-            <Setter Property="Foreground" Value="#FFFFFF" />
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Background" Value="{StaticResource PrimaryFillBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource PrimaryInkBrush}" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Padding" Value="24,13" />
+            <Setter Property="Padding" Value="16,9" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
@@ -32,20 +36,20 @@
                     <ControlTemplate TargetType="Button">
                         <Border x:Name="border"
                                 Background="{TemplateBinding Background}"
-                                CornerRadius="8"
+                                CornerRadius="5"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{StaticResource AccentHoverBrush}" />
+                                <Setter TargetName="border" Property="Background" Value="{StaticResource PrimaryHoverBrush}" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{StaticResource AccentPressedBrush}" />
+                                <Setter TargetName="border" Property="Background" Value="{StaticResource PrimaryPressedBrush}" />
                             </Trigger>
                             <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="border" Property="Opacity" Value="0.45" />
+                                <Setter TargetName="border" Property="Opacity" Value="0.4" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -53,15 +57,15 @@
             </Setter>
         </Style>
 
-        <!-- Secondary Button -->
+        <!-- Secondary Flat Button -->
         <Style x:Key="SecondaryButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="{StaticResource SurfaceElevatedBrush}" />
+            <Setter Property="Background" Value="#1C1C1F" />
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrushStrong}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="Padding" Value="18,10" />
+            <Setter Property="Padding" Value="16,9" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -70,17 +74,18 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8"
+                                CornerRadius="5"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#1C2536" />
+                                <Setter TargetName="border" Property="Background" Value="#252529" />
+                                <Setter TargetName="border" Property="BorderBrush" Value="#46464E" />
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#243045" />
+                                <Setter TargetName="border" Property="Background" Value="#2C2C31" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -88,15 +93,15 @@
             </Setter>
         </Style>
 
-        <!-- Subtle Preset Button -->
+        <!-- Compact Duration Preset Button -->
         <Style x:Key="PresetButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="#0C111A" />
+            <Setter Property="Background" Value="{StaticResource SurfaceInputBrush}" />
             <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrushSubtle}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontSize" Value="12" />
             <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="Padding" Value="8,6" />
             <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -105,14 +110,15 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6"
+                                CornerRadius="4"
                                 Padding="{TemplateBinding Padding}">
                             <ContentPresenter HorizontalAlignment="Center"
                                               VerticalAlignment="Center" />
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="{StaticResource SurfaceElevatedBrush}" />
+                                <Setter TargetName="border" Property="Background" Value="{StaticResource SurfaceHoverBrush}" />
+                                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource BorderBrushStrong}" />
                                 <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -121,16 +127,16 @@
             </Setter>
         </Style>
 
-        <!-- Dark TextBox -->
+        <!-- Crisp Native Input -->
         <Style x:Key="ModernTextBoxStyle" TargetType="TextBox">
-            <Setter Property="Background" Value="#0B0F17" />
+            <Setter Property="Background" Value="{StaticResource SurfaceInputBrush}" />
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
             <Setter Property="CaretBrush" Value="{StaticResource TextPrimaryBrush}" />
-            <Setter Property="SelectionBrush" Value="{StaticResource AccentBrush}" />
+            <Setter Property="SelectionBrush" Value="#52525B" />
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrushStrong}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="Padding" Value="14,11" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Padding" Value="11,8" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="Template">
                 <Setter.Value>
@@ -139,7 +145,7 @@
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="8">
+                                CornerRadius="5">
                             <ScrollViewer x:Name="PART_ContentHost"
                                           Margin="0"
                                           Focusable="False"
@@ -148,10 +154,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="border" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="border" Property="BorderBrush" Value="#A1A1AA" />
                             </Trigger>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="BorderBrush" Value="#3B4D6B" />
+                                <Setter TargetName="border" Property="BorderBrush" Value="#52525B" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -159,13 +165,13 @@
             </Setter>
         </Style>
 
-        <!-- Modern Dark DataGrid -->
+        <!-- Dense Desktop DataGrid -->
         <Style x:Key="DarkColumnHeaderStyle" TargetType="DataGridColumnHeader">
-            <Setter Property="Background" Value="#0C111A" />
-            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
-            <Setter Property="FontSize" Value="13" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Background" Value="#141416" />
+            <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="Padding" Value="16,9" />
             <Setter Property="BorderBrush" Value="{StaticResource BorderBrushSubtle}" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
             <Setter Property="HorizontalContentAlignment" Value="Right" />
@@ -174,21 +180,21 @@
         <Style x:Key="DarkDataGridRowStyle" TargetType="DataGridRow">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-            <Setter Property="BorderBrush" Value="{StaticResource BorderBrushSubtle}" />
+            <Setter Property="BorderBrush" Value="#1E1E22" />
             <Setter Property="BorderThickness" Value="0,0,0,1" />
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="#141B28" />
+                    <Setter Property="Background" Value="#19191C" />
                 </Trigger>
                 <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="#172338" />
+                    <Setter Property="Background" Value="{StaticResource SurfaceSelectedBrush}" />
                 </Trigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="DarkDataGridCellStyle" TargetType="DataGridCell">
             <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="16,12" />
+            <Setter Property="Padding" Value="16,0" />
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>

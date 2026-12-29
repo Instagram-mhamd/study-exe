@@ -17,7 +17,7 @@ export function SimulatorView({
   onDeleteSession,
   onOpenCodeExplorer,
 }: SimulatorViewProps) {
-  const [subject, setSubject] = useState<string>('الرياضيات — التفاضل والتكامل');
+  const [subject, setSubject] = useState<string>('الرياضيات');
   const [duration, setDuration] = useState<string>('45');
   const [validationError, setValidationError] = useState<string>('');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -40,13 +40,13 @@ export function SimulatorView({
   const handleStart = (overrideSeconds?: number) => {
     const trimmed = subject.trim();
     if (!trimmed) {
-      setValidationError('يرجى إدخال اسم المادة قبل بدء الجلسة.');
+      setValidationError('أدخل اسم المادة قبل بدء الجلسة.');
       return;
     }
 
     const parsed = Number.parseInt(duration.trim(), 10);
     if (!Number.isFinite(parsed) || parsed < 1 || parsed > 720) {
-      setValidationError('يرجى إدخال مدة صحيحة بين 1 و 720 دقيقة.');
+      setValidationError('أدخل مدة بين 1 و 720 دقيقة.');
       return;
     }
 
@@ -73,253 +73,228 @@ export function SimulatorView({
   };
 
   return (
-    <div className="space-y-8">
-      {/* Page heading & quiet summary strip */}
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 pb-6 border-b border-[#1D2535]">
-        <div className="max-w-2xl">
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#F1F5F9]">
-            معاينة تطبيق StudyLock للويندوز
-          </h1>
-          <p className="text-sm sm:text-base text-[#94A3B8] mt-2 leading-relaxed">
-            نسخة تفاعلية تحاكي تطبيق سطح المكتب الأصلي المبني بلغة C# WPF على .NET 8.0. جميع ملفات
-            المشروع الحقيقية وملف GitHub Actions جاهزة للاستعراض أو التحميل بصيغة ZIP.
-          </p>
+    <div className="flex-1 min-h-0 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+      {/* Right Docked Control Rail (matches MainWindow.xaml) */}
+      <aside className="w-full lg:w-[300px] shrink-0 bg-[#161618] border-b lg:border-b-0 lg:border-l border-[#26262A] flex flex-col justify-between">
+        <div className="p-5 space-y-5">
+          <div>
+            <p className="text-[11px] font-semibold text-[#71717A] mb-4">جلسة جديدة</p>
+
+            <div className="space-y-4">
+              <div>
+                <label htmlFor="subject-input" className="block text-xs text-[#A1A1AA] mb-1.5">
+                  اسم المادة
+                </label>
+                <input
+                  id="subject-input"
+                  type="text"
+                  maxLength={80}
+                  value={subject}
+                  onChange={(e) => setSubject(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleStart();
+                  }}
+                  placeholder="مثال: الفيزياء"
+                  className="w-full h-9 rounded-[5px] bg-[#0D0D0F] border border-[#34343A] px-3 text-[13px] text-[#EDEDEF] placeholder-[#52525B] focus:outline-none focus:border-[#A1A1AA] transition-colors"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="duration-input" className="block text-xs text-[#A1A1AA] mb-1.5">
+                  المدة (بالدقائق)
+                </label>
+                <input
+                  id="duration-input"
+                  type="number"
+                  min={1}
+                  max={720}
+                  dir="ltr"
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') handleStart();
+                  }}
+                  className="w-full h-9 rounded-[5px] bg-[#0D0D0F] border border-[#34343A] px-3 text-[13px] font-mono text-[#EDEDEF] text-right tabular-nums focus:outline-none focus:border-[#A1A1AA] transition-colors"
+                />
+
+                <div className="grid grid-cols-4 gap-1.5 mt-2">
+                  {PRESETS.map((minutes) => (
+                    <button
+                      key={minutes}
+                      type="button"
+                      onClick={() => {
+                        setDuration(String(minutes));
+                        setValidationError('');
+                      }}
+                      className={`h-7 rounded-[4px] text-xs font-mono border transition-colors cursor-pointer ${
+                        Number(duration) === minutes
+                          ? 'bg-[#26262A] border-[#52525B] text-[#EDEDEF]'
+                          : 'bg-[#0D0D0F] border-[#26262A] text-[#A1A1AA] hover:text-[#EDEDEF] hover:border-[#34343A]'
+                      }`}
+                    >
+                      {minutes}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {validationError && (
+                <p className="text-xs text-red-400">{validationError}</p>
+              )}
+
+              <div className="pt-1 space-y-2">
+                <button
+                  type="button"
+                  onClick={() => handleStart()}
+                  className="w-full h-9 rounded-[5px] bg-[#F4F4F5] hover:bg-[#E4E4E7] active:bg-[#D4D4D8] text-[#0B0B0D] text-[13px] font-semibold transition-colors cursor-pointer"
+                >
+                  بدء الجلسة
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleStart(5)}
+                  className="w-full h-8 rounded-[5px] bg-[#1C1C1F] hover:bg-[#252529] border border-[#2C2C32] text-[#A1A1AA] hover:text-[#EDEDEF] text-xs font-medium transition-colors cursor-pointer"
+                >
+                  معاينة 5 ثوانٍ
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-8 shrink-0">
+        {/* Summary Footer */}
+        <div className="border-t border-[#26262A] px-5 py-3.5 grid grid-cols-2 gap-4">
           <div>
-            <p className="text-xs text-[#94A3B8]">إجمالي الجلسات</p>
-            <p className="text-2xl font-semibold font-mono tabular-nums text-[#F1F5F9] mt-0.5">
+            <p className="text-[11px] text-[#71717A]">الجلسات</p>
+            <p className="text-lg font-semibold font-mono tabular-nums text-[#EDEDEF] leading-tight mt-0.5">
               {sessions.length}
             </p>
           </div>
-          <div className="h-9 w-px bg-[#1D2535]" aria-hidden="true" />
           <div>
-            <p className="text-xs text-[#94A3B8]">إجمالي الدقائق</p>
-            <p className="text-2xl font-semibold font-mono tabular-nums text-[#F1F5F9] mt-0.5">
+            <p className="text-[11px] text-[#71717A]">إجمالي الدقائق</p>
+            <p className="text-lg font-semibold font-mono tabular-nums text-[#EDEDEF] leading-tight mt-0.5">
               {totalMinutes}
             </p>
           </div>
         </div>
-      </div>
+      </aside>
 
-      {/* Main 2-column desktop split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Session Setup Form */}
-        <section className="lg:col-span-4 rounded-xl bg-[#10151F] border border-[#1D2535] p-6 flex flex-col">
-          <h2 className="text-lg font-semibold text-[#F1F5F9] mb-5">جلسة دراسة جديدة</h2>
+      {/* Main Ledger Pane */}
+      <section className="flex-1 min-w-0 min-h-0 flex flex-col bg-[#111113]">
+        {/* Toolbar */}
+        <div className="h-[52px] shrink-0 px-5 border-b border-[#26262A] flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <h1 className="text-[13px] font-semibold text-[#EDEDEF] whitespace-nowrap">
+              سجل الجلسات
+            </h1>
+            <span dir="ltr" className="text-xs font-mono text-[#71717A] truncate hidden sm:inline">
+              study_sessions.json
+            </span>
+          </div>
 
-          <div className="space-y-5 flex-1">
-            <div>
-              <label htmlFor="subject-input" className="block text-sm text-[#94A3B8] mb-2">
-                اسم المادة
-              </label>
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-[#71717A] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                id="subject-input"
                 type="text"
-                maxLength={80}
-                value={subject}
-                onChange={(e) => setSubject(e.target.value)}
-                placeholder="مثال: الفيزياء، البرمجة، اللغة الإنجليزية"
-                className="w-full rounded-lg bg-[#090C11] border border-[#2C3950] px-4 py-2.5 text-sm text-[#F1F5F9] placeholder-[#475569] focus:outline-none focus:border-blue-500 transition-colors"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="بحث..."
+                className="w-36 sm:w-48 h-8 rounded-[5px] bg-[#0D0D0F] border border-[#26262A] pr-8 pl-3 text-xs text-[#EDEDEF] placeholder-[#52525B] focus:outline-none focus:border-[#52525B]"
               />
             </div>
+            <button
+              type="button"
+              onClick={handleDownloadJson}
+              className="flex items-center gap-1.5 h-8 px-3 rounded-[5px] bg-[#161618] hover:bg-[#1F1F23] border border-[#26262A] text-xs text-[#D4D4D8] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>تصدير JSON</span>
+            </button>
+          </div>
+        </div>
 
-            <div>
-              <label htmlFor="duration-input" className="block text-sm text-[#94A3B8] mb-2">
-                مدة الجلسة بالدقائق
-              </label>
-              <input
-                id="duration-input"
-                type="number"
-                min={1}
-                max={720}
-                dir="ltr"
-                value={duration}
-                onChange={(e) => setDuration(e.target.value)}
-                className="w-full rounded-lg bg-[#090C11] border border-[#2C3950] px-4 py-2.5 text-base font-mono text-[#F1F5F9] text-right tabular-nums focus:outline-none focus:border-blue-500 transition-colors"
-              />
-
-              <div className="grid grid-cols-4 gap-2 mt-3">
-                {PRESETS.map((minutes) => (
-                  <button
-                    key={minutes}
-                    type="button"
-                    onClick={() => {
-                      setDuration(String(minutes));
-                      setValidationError('');
-                    }}
-                    className={`py-1.5 rounded-md text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
-                      Number(duration) === minutes
-                        ? 'bg-[#172338] border-blue-500/70 text-[#F1F5F9]'
-                        : 'bg-[#090C11] border-[#1D2535] text-[#94A3B8] hover:text-[#F1F5F9] hover:border-[#2C3950]'
-                    }`}
+        {/* Dense Table */}
+        <div className="flex-1 min-h-[260px] overflow-auto">
+          {filteredSessions.length === 0 ? (
+            <div className="h-full flex flex-col items-center justify-center p-8 text-center">
+              <p className="text-[13px] font-medium text-[#A1A1AA]">
+                {sessions.length === 0 ? 'لا توجد جلسات مسجلة' : 'لا توجد نتائج مطابقة'}
+              </p>
+              <p className="text-xs text-[#71717A] mt-1.5">
+                {sessions.length === 0
+                  ? 'ابدأ أول جلسة من اللوحة الجانبية ليتم حفظها هنا تلقائياً.'
+                  : 'غيّر كلمة البحث لعرض الجلسات الأخرى.'}
+              </p>
+            </div>
+          ) : (
+            <table className="w-full text-right border-collapse">
+              <thead className="sticky top-0 bg-[#141416] z-10">
+                <tr className="border-b border-[#26262A] text-xs font-medium text-[#71717A]">
+                  <th className="py-2.5 px-5 whitespace-nowrap">التاريخ والوقت</th>
+                  <th className="py-2.5 px-5 whitespace-nowrap">المادة</th>
+                  <th className="py-2.5 px-5 whitespace-nowrap">المدة</th>
+                  <th className="py-2.5 px-5 whitespace-nowrap">الحالة</th>
+                  <th className="py-2.5 px-4 w-10" aria-label="حذف" />
+                </tr>
+              </thead>
+              <tbody>
+                {filteredSessions.map((session) => (
+                  <tr
+                    key={session.id}
+                    className="border-b border-[#1E1E22] hover:bg-[#19191C] transition-colors text-[13px] h-10"
                   >
-                    {minutes} د
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {validationError && (
-              <p className="text-xs text-red-300">{validationError}</p>
-            )}
-          </div>
-
-          <div className="pt-6 mt-6 border-t border-[#1D2535] space-y-2.5">
-            <button
-              type="button"
-              onClick={() => handleStart()}
-              className="w-full py-3 px-4 rounded-lg bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold transition-colors cursor-pointer"
-            >
-              بدء الدراسة
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleStart(5)}
-              className="w-full py-2 px-4 rounded-lg bg-[#090C11] hover:bg-[#151C29] border border-[#1D2535] text-[#94A3B8] hover:text-[#F1F5F9] text-xs font-medium transition-colors cursor-pointer"
-            >
-              تجربة سريعة (5 ثوانٍ لاختبار شاشة النهاية)
-            </button>
-          </div>
-        </section>
-
-        {/* Session History Table */}
-        <section className="lg:col-span-8 rounded-xl bg-[#10151F] border border-[#1D2535] flex flex-col overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 py-4 border-b border-[#1D2535]">
-            <div className="flex items-center gap-3 min-w-0">
-              <h2 className="text-base font-semibold text-[#F1F5F9] whitespace-nowrap">
-                سجل الجلسات السابقة
-              </h2>
-              <span className="text-xs text-[#64748B]" aria-hidden="true">·</span>
-              <span className="text-xs font-mono text-[#64748B] truncate">
-                study_sessions.json
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#64748B] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="بحث بالمادة..."
-                  className="w-40 sm:w-48 rounded-md bg-[#090C11] border border-[#1D2535] pr-8 pl-3 py-1.5 text-xs text-[#F1F5F9] placeholder-[#64748B] focus:outline-none focus:border-blue-500"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={handleDownloadJson}
-                title="تصدير study_sessions.json"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#090C11] hover:bg-[#151C29] border border-[#1D2535] text-xs text-[#CBD5E1] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                تصدير JSON
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-x-auto">
-            {filteredSessions.length === 0 ? (
-              <div className="h-full min-h-[260px] flex flex-col items-center justify-center p-8 text-center">
-                <p className="text-sm font-medium text-[#CBD5E1]">
-                  {sessions.length === 0 ? 'لا توجد جلسات مسجلة بعد' : 'لا توجد نتائج مطابقة للبحث'}
-                </p>
-                <p className="text-xs text-[#64748B] mt-1.5">
-                  {sessions.length === 0
-                    ? 'أدخل اسم المادة والمدة ثم اضغط «بدء الدراسة» لتسجيل أول جلسة.'
-                    : 'جرّب كلمة بحث أخرى أو امسح حقل البحث.'}
-                </p>
-              </div>
-            ) : (
-              <table className="w-full text-right border-collapse">
-                <thead>
-                  <tr className="border-b border-[#1D2535] bg-[#0C111A] text-xs font-semibold text-[#94A3B8]">
-                    <th className="py-3 px-5 whitespace-nowrap">التاريخ والوقت</th>
-                    <th className="py-3 px-5 whitespace-nowrap">اسم المادة</th>
-                    <th className="py-3 px-5 whitespace-nowrap">المدة الإجمالية</th>
-                    <th className="py-3 px-5 whitespace-nowrap">الحالة</th>
-                    <th className="py-3 px-4 w-12" aria-label="حذف" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredSessions.map((session) => (
-                    <tr
-                      key={session.id}
-                      className="border-b border-[#1D2535]/70 last:border-b-0 hover:bg-[#141B28] transition-colors text-sm"
+                    <td
+                      dir="ltr"
+                      className="px-5 font-mono text-xs text-[#A1A1AA] text-right tabular-nums whitespace-nowrap"
                     >
-                      <td
-                        dir="ltr"
-                        className="py-3 px-5 font-mono text-xs text-[#CBD5E1] text-right tabular-nums whitespace-nowrap"
+                      {formatDateTime(session.startedAt)}
+                    </td>
+                    <td className="px-5 font-medium text-[#EDEDEF]">
+                      {session.subject}
+                    </td>
+                    <td className="px-5 text-xs text-[#D4D4D8] tabular-nums whitespace-nowrap">
+                      {session.durationMinutes} دقيقة
+                      {session.extendedMinutes > 0 && (
+                        <span className="text-[#71717A] mr-1.5">
+                          (+{session.extendedMinutes})
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-5 text-xs text-[#71717A] whitespace-nowrap">
+                      {session.exitReason}
+                    </td>
+                    <td className="px-3 text-left">
+                      <button
+                        type="button"
+                        onClick={() => onDeleteSession(session.id)}
+                        aria-label={`حذف جلسة ${session.subject}`}
+                        className="p-1 rounded text-[#52525B] hover:text-red-400 hover:bg-[#2A1517] transition-colors cursor-pointer"
                       >
-                        {formatDateTime(session.startedAt)}
-                      </td>
-                      <td className="py-3 px-5 font-medium text-[#F1F5F9]">
-                        {session.subject}
-                      </td>
-                      <td className="py-3 px-5 text-[#E2E8F0] tabular-nums whitespace-nowrap">
-                        {session.durationMinutes} دقيقة
-                        {session.extendedMinutes > 0 && (
-                          <span className="text-xs text-[#94A3B8] mr-1.5">
-                            (+{session.extendedMinutes} تمديد)
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-5 text-xs text-[#94A3B8] whitespace-nowrap">
-                        {session.exitReason}
-                      </td>
-                      <td className="py-3 px-4 text-left">
-                        <button
-                          type="button"
-                          onClick={() => onDeleteSession(session.id)}
-                          aria-label={`حذف جلسة ${session.subject}`}
-                          className="p-1.5 rounded text-[#64748B] hover:text-red-300 hover:bg-red-950/30 transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {/* Concise Native Windows Feature Matrix */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
-        <div className="border-t border-[#1D2535] pt-4">
-          <h3 className="text-sm font-semibold text-[#F1F5F9]">01. حماية Win32 أصلية</h3>
-          <p className="text-xs text-[#94A3B8] mt-1.5 leading-relaxed">
-            خطاف <span className="font-mono text-[#CBD5E1]">SetWindowsHookEx</span> يعطّل Win وAlt+Tab وAlt+Esc وCtrl+Esc، مع إخفاء <span className="font-mono text-[#CBD5E1]">Shell_TrayWnd</span> وإغلاق <span className="font-mono text-[#CBD5E1]">Taskmgr</span> تلقائياً.
-          </p>
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
 
-        <div className="border-t border-[#1D2535] pt-4">
-          <h3 className="text-sm font-semibold text-[#F1F5F9]">02. ملف تشغيل مستقل واحد</h3>
-          <p className="text-xs text-[#94A3B8] mt-1.5 leading-relaxed">
-            ملف <span className="font-mono text-[#CBD5E1]">build.yml</span> يبني المشروع على <span className="font-mono text-[#CBD5E1]">windows-latest</span> ويخرج ملف <span className="font-mono text-[#CBD5E1]">StudyLock.exe</span> مستقلاً يعمل بدون تثبيت .NET.
-          </p>
-        </div>
-
-        <div className="border-t border-[#1D2535] pt-4 flex flex-col justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-[#F1F5F9]">03. فك قفل طارئ بالرياضيات</h3>
-            <p className="text-xs text-[#94A3B8] mt-1.5 leading-relaxed">
-              توليد مسائل مثل <span dir="ltr" className="font-mono text-[#CBD5E1]">(47 × 18) + 365</span> وتغيير المسألة فوراً عند إدخال أي إجابة خاطئة.
-            </p>
-          </div>
+        {/* Quiet Native Status Bar */}
+        <footer className="h-8 shrink-0 px-5 bg-[#0E0E10] border-t border-[#26262A] flex items-center justify-between gap-4 text-[11px] text-[#71717A]">
+          <span dir="ltr" className="font-mono truncate">
+            win-x64 · .NET 8.0 WPF · Chrome Default Profile
+          </span>
           <button
             type="button"
             onClick={onOpenCodeExplorer}
-            className="text-xs text-blue-400 hover:text-blue-300 font-medium self-start mt-3 transition-colors cursor-pointer"
+            className="text-[#A1A1AA] hover:text-[#EDEDEF] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            استعرض جميع ملفات الكود ←
+            استعراض الكود المصدري
           </button>
-        </div>
+        </footer>
       </section>
     </div>
   );
