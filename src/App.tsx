@@ -4,7 +4,7 @@ import { Download } from 'lucide-react';
 import { CodeExplorerView } from './components/CodeExplorerView';
 import { LockScreenOverlay } from './components/LockScreenOverlay';
 import { SimulatorView } from './components/SimulatorView';
-import { PROJECT_FILES } from './data/projectFiles';
+import { BINARY_ASSET_PATHS, PROJECT_FILES } from './data/projectFiles';
 import type { StudySession } from './types';
 
 const STORAGE_KEY = 'studylock_sessions_v1';
@@ -53,13 +53,9 @@ export default function App() {
   const handleFinishSession = ({
     durationMinutes,
     extendedMinutes,
-    completedNormally,
-    exitReason,
   }: {
     durationMinutes: number;
     extendedMinutes: number;
-    completedNormally: boolean;
-    exitReason: 'مكتملة' | 'فك قفل طارئ';
   }) => {
     if (!activeLock) return;
 
@@ -72,8 +68,8 @@ export default function App() {
       initialMinutes: activeLock.initialMinutes,
       extendedMinutes,
       durationMinutes,
-      completedNormally,
-      exitReason,
+      completedNormally: true,
+      exitReason: 'مكتملة',
     };
 
     setSessions((prev) => [newSession, ...prev]);
@@ -92,6 +88,17 @@ export default function App() {
         zip.file(file.path, file.content);
       }
 
+      // Include binary Windows .ico and .png icon assets inside the exported ZIP
+      await Promise.all(
+        BINARY_ASSET_PATHS.map(async (asset) => {
+          const response = await fetch(asset.url);
+          if (response.ok) {
+            const buffer = await response.arrayBuffer();
+            zip.file(asset.zipPath, buffer);
+          }
+        }),
+      );
+
       const blob = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -105,20 +112,25 @@ export default function App() {
   };
 
   return (
-    <div className="h-screen bg-[#111113] text-[#EDEDEF] flex flex-col overflow-hidden">
+    <div className="h-screen bg-[#0F0F11] text-[#F2F2F4] flex flex-col overflow-hidden">
       {/* Compact Native Workbench Top Bar */}
-      <header className="h-12 shrink-0 bg-[#141416] border-b border-[#26262A] px-4 sm:px-5 flex items-center justify-between gap-8">
-        {/* Zone 1: Brand Wordmark */}
+      <header className="h-12 shrink-0 bg-[#121214] border-b border-[#232328] px-4 sm:px-5 flex items-center justify-between gap-8">
+        {/* Zone 1: Custom Icon + Wordmark */}
         <a
           href="#top"
           onClick={(e) => {
             e.preventDefault();
             setActiveView('simulator');
           }}
-          className="text-sm font-semibold tracking-tight text-[#EDEDEF] whitespace-nowrap shrink-0"
+          className="flex items-center gap-2.5 text-sm font-semibold tracking-tight text-[#F2F2F4] whitespace-nowrap shrink-0"
           dir="ltr"
         >
-          StudyLock
+          <img
+            src="/favicon.png"
+            alt="StudyLock"
+            className="w-6 h-6 rounded-[6px] shrink-0"
+          />
+          <span>StudyLock</span>
         </a>
 
         {/* Zone 2: Minimal Nav Links */}
@@ -128,8 +140,8 @@ export default function App() {
             onClick={() => setActiveView('simulator')}
             className={`h-full border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeView === 'simulator'
-                ? 'border-[#EDEDEF] text-[#EDEDEF]'
-                : 'border-transparent text-[#A1A1AA] hover:text-[#EDEDEF]'
+                ? 'border-[#F2F2F4] text-[#F2F2F4]'
+                : 'border-transparent text-[#A1A1AA] hover:text-[#F2F2F4]'
             }`}
           >
             المحاكي
@@ -139,8 +151,8 @@ export default function App() {
             onClick={() => setActiveView('files')}
             className={`h-full border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               activeView === 'files'
-                ? 'border-[#EDEDEF] text-[#EDEDEF]'
-                : 'border-transparent text-[#A1A1AA] hover:text-[#EDEDEF]'
+                ? 'border-[#F2F2F4] text-[#F2F2F4]'
+                : 'border-transparent text-[#A1A1AA] hover:text-[#F2F2F4]'
             }`}
           >
             ملفات المشروع
@@ -152,7 +164,7 @@ export default function App() {
           type="button"
           onClick={() => void handleDownloadProjectZip()}
           disabled={isExporting}
-          className="flex items-center gap-1.5 h-8 px-3.5 rounded-[5px] bg-[#F4F4F5] hover:bg-[#E4E4E7] disabled:opacity-50 text-[#0B0B0D] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="flex items-center gap-1.5 h-8 px-3.5 rounded-[5px] bg-[#F4F4F5] hover:bg-[#E4E4E7] disabled:opacity-50 text-[#0A0A0C] text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Download className="w-3.5 h-3.5" />
           <span>{isExporting ? 'جارٍ التجهيز...' : 'تحميل ZIP'}</span>

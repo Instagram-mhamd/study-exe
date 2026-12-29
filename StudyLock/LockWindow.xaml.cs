@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Media;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -23,6 +24,9 @@ public partial class LockWindow : Window
     private const string AiStudioKey = "aistudio";
     private const string AiStudioUrl = "https://aistudio.google.com";
 
+    private const string YouTubeKey = "youtube";
+    private const string YouTubeUrl = "https://www.youtube.com";
+
     private readonly string _subject;
     private readonly int _initialMinutes;
     private readonly SessionStorageService _storageService;
@@ -32,11 +36,11 @@ public partial class LockWindow : Window
     private readonly DispatcherTimer _chromeMonitorTimer;
 
     private int _extendedMinutes;
+    private DateTime _segmentStartedUtc;
     private DateTime _targetEndUtc;
     private bool _allowClose;
     private bool _timeUpShown;
     private bool _isExpandedOverlay;
-    private MathChallenge? _currentChallenge;
     private IntPtr _windowHandle = IntPtr.Zero;
 
     public LockWindow(string subject, int durationMinutes, SessionStorageService storageService)
@@ -47,7 +51,8 @@ public partial class LockWindow : Window
         _initialMinutes = durationMinutes;
         _storageService = storageService;
         _sessionStartedAt = DateTime.Now;
-        _targetEndUtc = DateTime.UtcNow.AddMinutes(durationMinutes);
+        _segmentStartedUtc = DateTime.UtcNow;
+        _targetEndUtc = _segmentStartedUtc.AddMinutes(durationMinutes);
 
         SubjectTitleText.Text = _subject;
 
@@ -92,7 +97,7 @@ public partial class LockWindow : Window
 
     private void LockWindow_Closing(object? sender, CancelEventArgs e)
     {
-        // Block Alt+F4 and external window close requests while locked
+        // Strictly block closing until the timer reaches 00:00 and the user clicks Finish & Save
         if (!_allowClose)
         {
             e.Cancel = true;
@@ -165,7 +170,12 @@ public partial class LockWindow : Window
         OpenOrSwitchSite(AiStudioKey, AiStudioUrl, AiStudioNavButton);
     }
 
-    private void OpenOrSwitchSite(string siteKey, string url, System.Windows.Controls.Button activeButton)
+    private void YouTubeNavButton_Click(object sender, RoutedEventArgs e)
+    {
+        OpenOrSwitchSite(YouTubeKey, YouTubeUrl, YouTubeNavButton);
+    }
+
+    private void OpenOrSwitchSite(string siteKey, string url, Button activeButton)
     {
         var defaultStyle = (Style)FindResource("TopBarSiteButtonStyle");
         var activeStyle = (Style)FindResource("TopBarSiteButtonActiveStyle");
@@ -173,6 +183,7 @@ public partial class LockWindow : Window
         GeminiNavButton.Style = defaultStyle;
         NotebookLmNavButton.Style = defaultStyle;
         AiStudioNavButton.Style = defaultStyle;
+        YouTubeNavButton.Style = defaultStyle;
         activeButton.Style = activeStyle;
 
         int barHeightPx = GetBarPhysicalHeightPx();
@@ -186,7 +197,6 @@ public partial class LockWindow : Window
                 MessageBoxImage.Warning);
         }
 
-        // Ensure the 45px bar stays strictly above the newly focused Chrome window
         NativeLockService.EnsureTopmostNoActivate(_windowHandle);
     }
 
@@ -197,16 +207,24 @@ public partial class LockWindow : Window
 
     private void UpdateTimerDisplay()
     {
-        TimeSpan remaining = _targetEndUtc - DateTime.UtcNow;
+        DateTime nowUtc = DateTime.UtcNow;
+        TimeSpan remaining = _targetEndUtc - nowUtc;
+        double totalDurationSeconds = Math.Max(1, (_targetEndUtc - _segmentStartedUtc).TotalSeconds);
+
         if (remaining <= TimeSpan.Zero)
         {
             TimerText.Text = "00:00";
+            ProgressBarFill.Width = ActualWidth > 0 ? ActualWidth : SystemParameters.PrimaryScreenWidth;
             if (!_timeUpShown)
             {
                 EnterTimeUpState();
             }
             return;
         }
+
+        double elapsedRatio = Math.Clamp((nowUtc - _segmentStartedUtc).TotalSeconds / totalDurationSeconds, 0.0, 1.0);
+        double barWidth = ActualWidth > 0 ? ActualWidth : SystemParameters.PrimaryScreenWidth;
+        ProgressBarFill.Width = barWidth * elapsedRatio;
 
         int totalSeconds = (int)Math.Ceiling(remaining.TotalSeconds);
         TimeSpan displaySpan = TimeSpan.FromSeconds(totalSeconds);
@@ -223,11 +241,10 @@ public partial class LockWindow : Window
         PlayCompletionSound();
 
         int totalMinutesSoFar = _initialMinutes + _extendedMinutes;
-        TimeUpSummaryText.Text = $"أتممت {totalMinutesSoFar} دقيقة في مادة «{_subject}». اختر إجراءً للمتابعة:";
+        TimeUpSummaryText.Text = $"أتممت {totalMinutesSoFar} دقيقة في مادة «{_subject}». اختر تمديد الوقت أو إنهاء وحفظ الجلسة.";
 
         ExpandToFullScreenOverlay();
         FloatingBarPanel.Visibility = Visibility.Collapsed;
-        EmergencyOverlay.Visibility = Visibility.Collapsed;
         TimeUpOverlay.Visibility = Visibility.Visible;
         ExtendErrorText.Text = string.Empty;
 
@@ -263,6 +280,15 @@ public partial class LockWindow : Window
         });
     }
 
+    private void ExtendPresetButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is string minutesText)
+        {
+            ExtraMinutesTextBox.Text = minutesText;
+            ExtendErrorText.Text = string.Empty;
+        }
+    }
+
     private void ExtendSessionButton_Click(object sender, RoutedEventArgs e)
     {
         ExtendSession();
@@ -290,7 +316,8 @@ public partial class LockWindow : Window
         }
 
         _extendedMinutes += extraMinutes;
-        _targetEndUtc = DateTime.UtcNow.AddMinutes(extraMinutes);
+        _segmentStartedUtc = DateTime.UtcNow;
+        _targetEndUtc = _segmentStartedUtc.AddMinutes(extraMinutes);
         _timeUpShown = false;
 
         TimeUpOverlay.Visibility = Visibility.Collapsed;
@@ -306,80 +333,10 @@ public partial class LockWindow : Window
     private void FinishAndSaveButton_Click(object sender, RoutedEventArgs e)
     {
         int totalMinutes = _initialMinutes + _extendedMinutes;
-        SaveAndClose(totalMinutes, completedNormally: true, exitReason: "مكتملة");
+        SaveAndClose(totalMinutes);
     }
 
-    private void EmergencyTriggerButton_Click(object sender, RoutedEventArgs e)
-    {
-        LoadNewMathChallenge();
-        MathErrorText.Text = string.Empty;
-
-        ExpandToFullScreenOverlay();
-        FloatingBarPanel.Visibility = Visibility.Collapsed;
-        EmergencyOverlay.Visibility = Visibility.Visible;
-        MathAnswerTextBox.Focus();
-    }
-
-    private void CancelEmergencyUnlock_Click(object sender, RoutedEventArgs e)
-    {
-        EmergencyOverlay.Visibility = Visibility.Collapsed;
-        if (_timeUpShown)
-        {
-            TimeUpOverlay.Visibility = Visibility.Visible;
-        }
-        else
-        {
-            FloatingBarPanel.Visibility = Visibility.Visible;
-            PositionAsTopFloatingBar();
-            NativeLockService.RestoreActiveSiteWindow(GetBarPhysicalHeightPx());
-            NativeLockService.EnsureTopmostNoActivate(_windowHandle);
-        }
-    }
-
-    private void MathAnswerTextBox_KeyDown(object sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
-        {
-            e.Handled = true;
-            VerifyMathAnswer();
-        }
-    }
-
-    private void ConfirmEmergencyUnlock_Click(object sender, RoutedEventArgs e)
-    {
-        VerifyMathAnswer();
-    }
-
-    private void VerifyMathAnswer()
-    {
-        if (_currentChallenge is null)
-        {
-            LoadNewMathChallenge();
-            return;
-        }
-
-        string input = MathAnswerTextBox.Text.Trim();
-        if (int.TryParse(input, out int userAnswer) && userAnswer == _currentChallenge.CorrectAnswer)
-        {
-            int elapsedMinutes = Math.Max(1, (int)Math.Round((DateTime.Now - _sessionStartedAt).TotalMinutes));
-            SaveAndClose(elapsedMinutes, completedNormally: false, exitReason: "فك قفل طارئ");
-            return;
-        }
-
-        // Wrong answer: immediately regenerate a brand-new math problem
-        LoadNewMathChallenge();
-        MathErrorText.Text = "إجابة خاطئة — تم تغيير المسألة الرياضية فوراً.";
-        MathAnswerTextBox.Focus();
-    }
-
-    private void LoadNewMathChallenge()
-    {
-        _currentChallenge = MathChallengeGenerator.Generate();
-        MathExpressionText.Text = $"{_currentChallenge.Expression} = ?";
-        MathAnswerTextBox.Clear();
-    }
-
-    private void SaveAndClose(int totalDurationMinutes, bool completedNormally, string exitReason)
+    private void SaveAndClose(int totalDurationMinutes)
     {
         var session = new StudySession
         {
@@ -389,8 +346,8 @@ public partial class LockWindow : Window
             InitialMinutes = _initialMinutes,
             ExtendedMinutes = _extendedMinutes,
             DurationMinutes = totalDurationMinutes,
-            CompletedNormally = completedNormally,
-            ExitReason = exitReason
+            CompletedNormally = true,
+            ExitReason = "مكتملة"
         };
 
         try

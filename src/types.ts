@@ -7,7 +7,7 @@ export interface StudySession {
   extendedMinutes: number;
   durationMinutes: number;
   completedNormally: boolean;
-  exitReason: 'مكتملة' | 'فك قفل طارئ';
+  exitReason: string;
 }
 
 export interface ProjectFile {
@@ -17,12 +17,4 @@ export interface ProjectFile {
   language: string;
   description: string;
   content: string;
-}
-
-export interface MathChallenge {
-  a: number;
-  b: number;
-  c: number;
-  correctAnswer: number;
-  expression: string;
 }

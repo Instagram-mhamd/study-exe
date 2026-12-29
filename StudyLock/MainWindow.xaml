@@ -2,10 +2,11 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="StudyLock"
-        Width="1040"
-        Height="660"
-        MinWidth="820"
-        MinHeight="520"
+        Icon="pack://application:,,,/Assets/studylock.ico"
+        Width="1080"
+        Height="680"
+        MinWidth="860"
+        MinHeight="560"
         WindowStartupLocation="CenterScreen"
         FlowDirection="RightToLeft"
         Background="{StaticResource CanvasBrush}"
@@ -14,11 +15,11 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="300" />
+            <ColumnDefinition Width="324" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <!-- Right Docked Control Rail -->
+        <!-- Right Docked Studio Control Rail -->
         <Border Grid.Column="0"
                 Background="{StaticResource SurfaceBrush}"
                 BorderBrush="{StaticResource BorderBrushSubtle}"
@@ -30,41 +31,38 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- Brand Header -->
+                <!-- Brand Identity Header with Custom App Icon -->
                 <Border Grid.Row="0"
                         BorderBrush="{StaticResource BorderBrushSubtle}"
                         BorderThickness="0,0,0,1"
-                        Padding="20,16">
+                        Padding="22,18">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <Border Width="22"
-                                Height="22"
-                                CornerRadius="4"
-                                Background="{StaticResource PrimaryFillBrush}"
-                                Margin="0,0,10,0">
-                            <TextBlock Text="S"
-                                       FontFamily="Cascadia Mono, Consolas"
-                                       FontSize="12"
+                        <Image Source="pack://application:,,,/Assets/studylock_256.png"
+                               Width="32"
+                               Height="32"
+                               RenderOptions.BitmapScalingMode="HighQuality"
+                               Margin="0,0,12,0" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="StudyLock"
+                                       FontSize="15"
                                        FontWeight="Bold"
-                                       Foreground="{StaticResource PrimaryInkBrush}"
-                                       HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
-                        </Border>
-                        <TextBlock Text="StudyLock"
-                                   FontSize="15"
-                                   FontWeight="SemiBold"
-                                   FlowDirection="LeftToRight"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
-                                   VerticalAlignment="Center" />
+                                       FlowDirection="LeftToRight"
+                                       Foreground="{StaticResource TextPrimaryBrush}" />
+                            <TextBlock Text="قفل الدراسة الصارم"
+                                       FontSize="11"
+                                       Foreground="{StaticResource TextMutedBrush}"
+                                       Margin="0,1,0,0" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
-                <!-- Session Form -->
-                <StackPanel Grid.Row="1" Margin="20,22,20,20">
+                <!-- Session Composer Form -->
+                <StackPanel Grid.Row="1" Margin="22,22,22,18">
                     <TextBlock Text="جلسة جديدة"
-                               FontSize="12"
+                               FontSize="11.5"
                                FontWeight="SemiBold"
                                Foreground="{StaticResource TextMutedBrush}"
-                               Margin="0,0,0,16" />
+                               Margin="0,0,0,14" />
 
                     <!-- Subject -->
                     <TextBlock Text="اسم المادة"
@@ -88,20 +86,32 @@
                              FlowDirection="LeftToRight"
                              HorizontalContentAlignment="Right"
                              MaxLength="3"
+                             TextChanged="DurationTextBox_TextChanged"
                              Margin="0,0,0,10" />
 
                     <!-- Quick Presets -->
-                    <UniformGrid Columns="4" Margin="0,0,0,18">
-                        <Button Content="25" Tag="25" Style="{StaticResource PresetButtonStyle}" FontFamily="Cascadia Mono, Consolas" Margin="0,0,4,0" Click="PresetButton_Click" />
-                        <Button Content="45" Tag="45" Style="{StaticResource PresetButtonStyle}" FontFamily="Cascadia Mono, Consolas" Margin="2,0,2,0" Click="PresetButton_Click" />
-                        <Button Content="60" Tag="60" Style="{StaticResource PresetButtonStyle}" FontFamily="Cascadia Mono, Consolas" Margin="2,0,2,0" Click="PresetButton_Click" />
-                        <Button Content="90" Tag="90" Style="{StaticResource PresetButtonStyle}" FontFamily="Cascadia Mono, Consolas" Margin="4,0,0,0" Click="PresetButton_Click" />
+                    <UniformGrid Columns="4" Margin="0,0,0,20">
+                        <Button x:Name="Preset25Btn" Content="25" Tag="25" Style="{StaticResource PresetButtonStyle}" FontFamily="Cascadia Mono, Consolas" Margin="0,0,4,0" Click="PresetButton_Click" />
+                        <Button x:Name="Preset45Btn" Content="45" Tag="45" Style="{StaticResource PresetButtonActiveStyle}" FontFamily="Cascadia Mono, Consolas" Margin="2,0,2,0" Click="PresetButton_Click" />
+                        <Button x:Name="Preset60Btn" Content="60" Tag="60" Style="{StaticResource PresetButtonStyle}" FontFamily="Cascadia Mono, Consolas" Margin="2,0,2,0" Click="PresetButton_Click" />
+                        <Button x:Name="Preset90Btn" Content="90" Tag="90" Style="{StaticResource PresetButtonStyle}" FontFamily="Cascadia Mono, Consolas" Margin="4,0,0,0" Click="PresetButton_Click" />
                     </UniformGrid>
 
+                    <!-- Primary Start Action -->
                     <Button x:Name="StartStudyButton"
-                            Content="بدء الجلسة"
                             Style="{StaticResource PrimaryButtonStyle}"
-                            Click="StartStudyButton_Click" />
+                            Click="StartStudyButton_Click">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Path Data="M6,4 L18,12 L6,20 Z"
+                                  Fill="{StaticResource PrimaryInkBrush}"
+                                  Width="11"
+                                  Height="11"
+                                  Stretch="Uniform"
+                                  Margin="0,0,8,0"
+                                  VerticalAlignment="Center" />
+                            <TextBlock Text="بدء الجلسة" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
 
                     <TextBlock x:Name="ValidationMessageText"
                                Text=""
@@ -109,20 +119,54 @@
                                Foreground="{StaticResource DangerTextBrush}"
                                TextWrapping="Wrap"
                                Margin="0,10,0,0" />
+
+                    <!-- Allowed Chrome Destinations Reference -->
+                    <Rectangle Height="1" Fill="{StaticResource BorderBrushSubtle}" Margin="0,18,0,16" />
+
+                    <TextBlock Text="المواقع المسموحة أثناء القفل"
+                               FontSize="11.5"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               Margin="0,0,0,10" />
+
+                    <TextBlock Text="Gemini  ·  NotebookLM  ·  AI Studio  ·  YouTube"
+                               FontSize="11.5"
+                               FontFamily="Cascadia Mono, Consolas"
+                               FlowDirection="LeftToRight"
+                               HorizontalAlignment="Right"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextWrapping="Wrap"
+                               LineHeight="20" />
+
+                    <TextBlock Text="يُقفل الجهاز بالكامل حتى يصل العداد إلى 00:00 دون خيار إلغاء مبكر."
+                               FontSize="11.5"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               TextWrapping="Wrap"
+                               LineHeight="18"
+                               Margin="0,10,0,0" />
                 </StackPanel>
 
-                <!-- Rail Summary Footer -->
+                <!-- Metrics Summary Footer -->
                 <Border Grid.Row="2"
                         BorderBrush="{StaticResource BorderBrushSubtle}"
                         BorderThickness="0,1,0,0"
-                        Padding="20,14">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
+                        Background="#111114"
+                        Padding="22,16">
+                    <UniformGrid Columns="3">
+                        <StackPanel>
+                            <TextBlock Text="اليوم (د)"
+                                       FontSize="11"
+                                       Foreground="{StaticResource TextMutedBrush}" />
+                            <TextBlock x:Name="TodayMinutesText"
+                                       Text="0"
+                                       FontSize="18"
+                                       FontWeight="SemiBold"
+                                       FontFamily="Cascadia Mono, Consolas"
+                                       Foreground="{StaticResource AccentAmberBrush}"
+                                       Margin="0,3,0,0" />
+                        </StackPanel>
 
-                        <StackPanel Grid.Column="0">
+                        <StackPanel>
                             <TextBlock Text="الجلسات"
                                        FontSize="11"
                                        Foreground="{StaticResource TextMutedBrush}" />
@@ -132,11 +176,11 @@
                                        FontWeight="SemiBold"
                                        FontFamily="Cascadia Mono, Consolas"
                                        Foreground="{StaticResource TextPrimaryBrush}"
-                                       Margin="0,2,0,0" />
+                                       Margin="0,3,0,0" />
                         </StackPanel>
 
-                        <StackPanel Grid.Column="1">
-                            <TextBlock Text="إجمالي الدقائق"
+                        <StackPanel>
+                            <TextBlock Text="الإجمالي (د)"
                                        FontSize="11"
                                        Foreground="{StaticResource TextMutedBrush}" />
                             <TextBlock x:Name="TotalMinutesText"
@@ -145,9 +189,9 @@
                                        FontWeight="SemiBold"
                                        FontFamily="Cascadia Mono, Consolas"
                                        Foreground="{StaticResource TextPrimaryBrush}"
-                                       Margin="0,2,0,0" />
+                                       Margin="0,3,0,0" />
                         </StackPanel>
-                    </Grid>
+                    </UniformGrid>
                 </Border>
             </Grid>
         </Border>
@@ -155,7 +199,7 @@
         <!-- Main Ledger Area -->
         <Grid Grid.Column="1" Background="{StaticResource CanvasBrush}">
             <Grid.RowDefinitions>
-                <RowDefinition Height="55" />
+                <RowDefinition Height="58" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="32" />
             </Grid.RowDefinitions>
@@ -164,7 +208,7 @@
             <Border Grid.Row="0"
                     BorderBrush="{StaticResource BorderBrushSubtle}"
                     BorderThickness="0,0,0,1"
-                    Padding="20,0">
+                    Padding="22,0">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -173,12 +217,12 @@
 
                     <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
                         <TextBlock Text="سجل الجلسات"
-                                   FontSize="14"
+                                   FontSize="14.5"
                                    FontWeight="SemiBold"
                                    Foreground="{StaticResource TextPrimaryBrush}"
                                    VerticalAlignment="Center" />
                         <TextBlock Text="study_sessions.json"
-                                   FontSize="12"
+                                   FontSize="11.5"
                                    FontFamily="Cascadia Mono, Consolas"
                                    FlowDirection="LeftToRight"
                                    Foreground="{StaticResource TextMutedBrush}"
@@ -189,8 +233,8 @@
                     <TextBox x:Name="SearchTextBox"
                              Grid.Column="1"
                              Style="{StaticResource ModernTextBoxStyle}"
-                             Width="210"
-                             Padding="10,5"
+                             Width="220"
+                             Padding="10,6"
                              FontSize="12"
                              VerticalAlignment="Center"
                              TextChanged="SearchTextBox_TextChanged" />
@@ -210,7 +254,7 @@
                       SelectionMode="Single"
                       Background="Transparent"
                       BorderThickness="0"
-                      RowHeight="40"
+                      RowHeight="42"
                       FontSize="13"
                       ColumnHeaderStyle="{StaticResource DarkColumnHeaderStyle}"
                       RowStyle="{StaticResource DarkDataGridRowStyle}"
@@ -218,7 +262,7 @@
                 <DataGrid.Columns>
                     <DataGridTextColumn Header="التاريخ والوقت"
                                         Binding="{Binding FormattedDateTime}"
-                                        Width="165">
+                                        Width="168">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
@@ -236,14 +280,14 @@
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="FontWeight" Value="Medium" />
-                                <Setter Property="Foreground" Value="#EDEDEF" />
+                                <Setter Property="Foreground" Value="#F2F2F4" />
                             </Style>
                         </DataGridTextColumn.ElementStyle>
                     </DataGridTextColumn>
 
                     <DataGridTextColumn Header="المدة"
                                         Binding="{Binding FormattedDuration}"
-                                        Width="170">
+                                        Width="175">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="#D4D4D8" />
@@ -254,7 +298,7 @@
 
                     <DataGridTextColumn Header="الحالة"
                                         Binding="{Binding ExitReason}"
-                                        Width="110">
+                                        Width="105">
                         <DataGridTextColumn.ElementStyle>
                             <Style TargetType="TextBlock">
                                 <Setter Property="Foreground" Value="#71717A" />
@@ -271,24 +315,31 @@
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Visibility="Collapsed">
+                <Image Source="pack://application:,,,/Assets/studylock_256.png"
+                       Width="44"
+                       Height="44"
+                       Opacity="0.45"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       HorizontalAlignment="Center"
+                       Margin="0,0,0,14" />
                 <TextBlock Text="لا توجد جلسات مسجلة"
                            FontSize="14"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource TextSecondaryBrush}"
                            HorizontalAlignment="Center" />
-                <TextBlock Text="ابدأ أول جلسة من اللوحة الجانبية ليتم حفظها هنا تلقائياً."
+                <TextBlock Text="أدخل اسم المادة والمدة من اللوحة الجانبية لبدء أول جلسة."
                            FontSize="12"
                            Foreground="{StaticResource TextMutedBrush}"
                            Margin="0,6,0,0"
                            HorizontalAlignment="Center" />
             </StackPanel>
 
-            <!-- Bottom Status Line -->
+            <!-- Quiet Native Status Bar -->
             <Border Grid.Row="2"
-                    Background="#0E0E10"
+                    Background="#0B0B0D"
                     BorderBrush="{StaticResource BorderBrushSubtle}"
                     BorderThickness="0,1,0,0"
-                    Padding="16,0">
+                    Padding="18,0">
                 <TextBlock x:Name="StoragePathText"
                            FontSize="11"
                            FontFamily="Cascadia Mono, Consolas"

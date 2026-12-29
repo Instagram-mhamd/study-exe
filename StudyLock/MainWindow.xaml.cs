@@ -21,6 +21,12 @@ public partial class MainWindow : Window
     {
         _allSessions = _storageService.LoadSessions();
 
+        DateTime today = DateTime.Today;
+        int todayMinutes = _allSessions
+            .Where(s => s.StartedAt.Date == today)
+            .Sum(s => s.DurationMinutes);
+
+        TodayMinutesText.Text = todayMinutes.ToString();
         TotalSessionsText.Text = _allSessions.Count.ToString();
         TotalMinutesText.Text = _allSessions.Sum(s => s.DurationMinutes).ToString();
 
@@ -55,6 +61,27 @@ public partial class MainWindow : Window
             DurationTextBox.Text = minutesText;
             ValidationMessageText.Text = string.Empty;
         }
+    }
+
+    private void DurationTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        UpdatePresetStyles(DurationTextBox.Text.Trim());
+    }
+
+    private void UpdatePresetStyles(string value)
+    {
+        var normal = (Style)FindResource("PresetButtonStyle");
+        var active = (Style)FindResource("PresetButtonActiveStyle");
+
+        Preset25Btn.Style = value == "25" ? active : normal;
+        Preset45Btn.Style = value == "45" ? active : normal;
+        Preset60Btn.Style = value == "60" ? active : normal;
+        Preset90Btn.Style = value == "90" ? active : normal;
     }
 
     private void StartStudyButton_Click(object sender, RoutedEventArgs e)

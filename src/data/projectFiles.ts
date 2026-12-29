@@ -8,7 +8,6 @@ import lockWindowXaml from '../../StudyLock/LockWindow.xaml?raw';
 import lockWindowXamlCs from '../../StudyLock/LockWindow.xaml.cs?raw';
 import nativeLockServiceCs from '../../StudyLock/Services/NativeLockService.cs?raw';
 import sessionStorageServiceCs from '../../StudyLock/Services/SessionStorageService.cs?raw';
-import mathChallengeGeneratorCs from '../../StudyLock/Services/MathChallengeGenerator.cs?raw';
 import studySessionCs from '../../StudyLock/Models/StudySession.cs?raw';
 import readmeMd from '../../StudyLock/README.md?raw';
 
@@ -28,7 +27,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     name: 'StudyLock.csproj',
     group: 'إعداد المشروع',
     language: 'xml',
-    description: 'ملف مشروع .NET 8.0 WPF مضبوط لإخراج ملف win-x64 واحد مستقل (PublishSingleFile).',
+    description: 'ملف مشروع .NET 8.0 WPF مع الأيقونة المدمجة studylock.ico وإخراج win-x64 مستقل واحد.',
     content: csproj,
   },
   {
@@ -36,7 +35,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     name: 'App.xaml',
     group: 'الواجهة الرئيسية',
     language: 'xml',
-    description: 'نظام الألوان الداكن وأنماط الأزرار وحقول الإدخال وجدول DataGrid.',
+    description: 'نظام ألوان Graphite الداكن مع لمسة Amber وحالات الأزرار وجدول DataGrid.',
     content: appXaml,
   },
   {
@@ -44,7 +43,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     name: 'App.xaml.cs',
     group: 'الواجهة الرئيسية',
     language: 'csharp',
-    description: 'استعادة تلقائية لشريط المهام وخطاف لوحة المفاتيح عند أي إغلاق أو خطأ غير متوقع.',
+    description: 'استعادة تلقائية لشريط المهام وخطاف لوحة المفاتيح والنوافذ عند أي خطأ أو إغلاق غير متوقع.',
     content: appXamlCs,
   },
   {
@@ -52,7 +51,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     name: 'MainWindow.xaml',
     group: 'الواجهة الرئيسية',
     language: 'xml',
-    description: 'الواجهة العربية RTL مع إدخال اسم المادة والمدة وجدول سجل الجلسات.',
+    description: 'واجهة Workbench عربية RTL مع الأيقونة المخصصة، وعداد اليوم، وبحث فوري في السجل.',
     content: mainWindowXaml,
   },
   {
@@ -60,7 +59,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     name: 'MainWindow.xaml.cs',
     group: 'الواجهة الرئيسية',
     language: 'csharp',
-    description: 'التحقق من المدخلات وتشغيل نافذة القفل الصارم وتحديث سجل الجلسات تلقائياً.',
+    description: 'التحقق من المدخلات وحساب دقائق اليوم وتشغيل شريط القفل العلوي وتحديث السجل.',
     content: mainWindowXamlCs,
   },
   {
@@ -68,7 +67,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     name: 'LockWindow.xaml',
     group: 'شاشة القفل',
     language: 'xml',
-    description: 'شاشة سوداء كاملة بلا حدود مع العداد، وخياري التمديد/الإنهاء، ولوحة التحدي الرياضي.',
+    description: 'شريط علوي عائم (45px) مع شريط تقدّم حي وأزرار Gemini وNotebookLM وAI Studio وYouTube.',
     content: lockWindowXaml,
   },
   {
@@ -76,7 +75,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     name: 'LockWindow.xaml.cs',
     group: 'شاشة القفل',
     language: 'csharp',
-    description: 'منع الإغلاق، تنبيه انتهاء الوقت، تمديد الجلسة، وفك القفل الطارئ بالتحدي الرياضي.',
+    description: 'قفل صارم بدون فك طارئ، وتبديل فوري بين النوافذ الأربعة، وشاشة تمديد أو إنهاء عند 00:00.',
     content: lockWindowXamlCs,
   },
   {
@@ -84,7 +83,7 @@ export const PROJECT_FILES: ProjectFile[] = [
     name: 'NativeLockService.cs',
     group: 'الحماية والخدمات',
     language: 'csharp',
-    description: 'دوال Win32 API لاعتراض اختصارات النظام وإخفاء شريط المهام وإغلاق Taskmgr تلقائياً.',
+    description: 'حماية Win32 API وتتبّع نافذة واحدة لكل موقع وإخفاء البقية وإغلاق أي نافذة غير مصرح بها.',
     content: nativeLockServiceCs,
   },
   {
@@ -94,14 +93,6 @@ export const PROJECT_FILES: ProjectFile[] = [
     language: 'csharp',
     description: 'قراءة وحفظ study_sessions.json بأمان بجانب ملف التشغيل باستخدام AppContext.BaseDirectory.',
     content: sessionStorageServiceCs,
-  },
-  {
-    path: 'StudyLock/Services/MathChallengeGenerator.cs',
-    name: 'MathChallengeGenerator.cs',
-    group: 'الحماية والخدمات',
-    language: 'csharp',
-    description: 'مولد التمارين الرياضية العشوائية (عدد من خانتين × عدد من خانتين) + عدد من 3 خانات.',
-    content: mathChallengeGeneratorCs,
   },
   {
     path: 'StudyLock/Models/StudySession.cs',
@@ -116,9 +107,14 @@ export const PROJECT_FILES: ProjectFile[] = [
     name: 'README.md',
     group: 'التوثيق',
     language: 'markdown',
-    description: 'ملخص المشروع وأمر البناء المحلي وملاحظات الأمان لنظام ويندوز.',
+    description: 'ملخص المشروع وأمر البناء المحلي ومزايا القفل والتبديل الفوري.',
     content: readmeMd,
   },
+];
+
+export const BINARY_ASSET_PATHS = [
+  { url: '/studylock.ico', zipPath: 'StudyLock/Assets/studylock.ico' },
+  { url: '/favicon.png', zipPath: 'StudyLock/Assets/studylock_256.png' },
 ];
 
 export const PUBLISH_COMMAND =

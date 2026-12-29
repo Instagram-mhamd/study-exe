@@ -3,20 +3,19 @@
 تطبيق سطح مكتب أصلي لنظام Windows 64-bit مبني بلغة **C#** وإطار **WPF** على **.NET 8.0**.
 
 ## المميزات الأساسية
-- **واجهة عربية داكنة RTL** عصرية (`FlowDirection="RightToLeft"`).
-- **تخزين محلي دائم** في ملف `study_sessions.json` بجانب `StudyLock.exe` باستخدام `AppContext.BaseDirectory`.
-- **قفل صارم أصلي (Win32 API)**:
-  - `SetWindowsHookEx(WH_KEYBOARD_LL)` لتعطيل `LWin`/`RWin` و`Alt+Tab` و`Alt+Esc` و`Ctrl+Esc` و`Ctrl+Shift+Esc` و`Alt+F4`.
-  - منع إغلاق النافذة عبر حدث `Closing`.
-  - إخفاء شريط مهام ويندوز (`Shell_TrayWnd` والشاشات الإضافية `Shell_SecondaryTrayWnd`) وإعادته تلقائياً عند الخروج.
-  - مراقبة وإغلاق مدير المهام (`Taskmgr`) تلقائياً أثناء القفل.
-  - استعادة أمان تلقائية عند أي خطأ أو إغلاق غير متوقع للتطبيق (`App.xaml.cs`).
-- **نهاية الوقت**: صوت تنبيه وخياران فقط (تمديد الجلسة أو إنهاء وحفظ الجلسة بالمدة الإجمالية).
-- **فك قفل طارئ**: تمرين رياضيات عشوائي `(عدد من خانتين × عدد من خانتين) + عدد من 3 خانات` يتجدد فوراً عند كل إجابة خاطئة.
+- **أيقونة أصلية مدمجة** (`Assets\studylock.ico`) تظهر في ملف `StudyLock.exe` وشريط المهام وسطح المكتب.
+- **واجهة عربية داكنة RTL** احترافية بلون رمادي محايد (`Graphite`) مع عدّاد يومي للدقائق وبحث فوري في السجل.
+- **شريط علوي عائم (45px)** فوق متصفح Google Chrome الحقيقي بالملف الشخصي `"Default"` مع شريط تقدّم حي أسفل الشريط وأزرار تنقّل سريعة للمواقع الأربعة فقط:
+  - `Gemini` (`https://gemini.google.com`)
+  - `NotebookLM` (`https://notebooklm.google.com`)
+  - `AI Studio` (`https://aistudio.google.com`)
+  - `YouTube` (`https://www.youtube.com`)
+- **تبديل فوري بدون إعادة تحميل أو تكرار النوافذ**: يحتفظ التطبيق بمعرّف نافذة واحدة لكل موقع ويُخفي البقية مؤقتاً ثم يُظهرها فوراً بنفس المحادثة أو الفيديو، مع تثبيت النافذة النشطة بكامل مساحة الشاشة أسفل الشريط.
+- **قفل صارم بدون فك قفل طارئ**: لا يمكن إنهاء الجلسة إلا بعد وصول العداد إلى `00:00` واختيار **إنهاء وحفظ الجلسة** (أو تمديد الوقت).
+- **حماية Win32**: اعتراض اختصارات النظام (`LWin`/`RWin`, `Alt+Tab`, `Alt+Esc`, `Alt+F4`, `Ctrl+Esc`) واختصارات Chrome (`Ctrl+T`, `Ctrl+N`, `Ctrl+Shift+N`, `Ctrl+Shift+M`, `Ctrl+L`, `F6`, `Alt+D`)، وإخفاء شريط المهام وإغلاق `Taskmgr` تلقائياً، وإغلاق أي نافذة Chrome غير مصرح بها.
+- **تخزين محلي دائم** في `study_sessions.json` بجانب ملف التشغيل باستخدام `AppContext.BaseDirectory`.
 
 ## البناء المحلي لإخراج ملف `.exe` واحد مستقل
 ```bash
 dotnet publish StudyLock/StudyLock.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o ./publish
 ```
-
-> **ملاحظة:** لكي يتمكن التطبيق من إغلاق `Taskmgr` حتى لو فُتح بصلاحيات مسؤول (Administrator)، يمكنك تشغيل `StudyLock.exe` بصلاحيات المسؤول عند الحاجة. اختصار النظام `Ctrl+Alt+Del` محمي من نواة ويندوز نفسها ولا يمكن لأي تطبيق عادي تعطيله عبر Hook، لذا يُعالج التطبيق فتح `Taskmgr` تلقائياً عبر إغلاقه الفوري.

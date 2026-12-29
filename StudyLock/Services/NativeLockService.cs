@@ -51,7 +51,8 @@ public sealed class NativeLockService
     {
         ["gemini"] = new[] { "gemini", "جيميني" },
         ["notebooklm"] = new[] { "notebooklm" },
-        ["aistudio"] = new[] { "google ai studio", "ai studio", "aistudio" }
+        ["aistudio"] = new[] { "google ai studio", "ai studio", "aistudio" },
+        ["youtube"] = new[] { "youtube", "يوتيوب" }
     };
 
     private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);

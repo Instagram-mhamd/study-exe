@@ -2,13 +2,14 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="StudyLock"
+        Icon="pack://application:,,,/Assets/studylock.ico"
         WindowStyle="None"
         WindowState="Normal"
         ResizeMode="NoResize"
         Topmost="True"
         ShowInTaskbar="False"
-        Background="#111113"
-        Foreground="#EDEDEF"
+        Background="#0F0F11"
+        Foreground="#F2F2F4"
         FlowDirection="RightToLeft"
         Height="45"
         Top="0"
@@ -16,7 +17,6 @@
         FontFamily="Segoe UI Variable Text, Segoe UI">
 
     <Window.Resources>
-        <!-- Flat Segmented Browser-Tab Buttons -->
         <Style x:Key="TopBarSiteButtonStyle" TargetType="Button">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="#A1A1AA" />
@@ -38,8 +38,8 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="border" Property="Background" Value="#202024" />
-                                <Setter Property="Foreground" Value="#EDEDEF" />
+                                <Setter TargetName="border" Property="Background" Value="#1E1E22" />
+                                <Setter Property="Foreground" Value="#F2F2F4" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -48,32 +48,41 @@
         </Style>
 
         <Style x:Key="TopBarSiteButtonActiveStyle" TargetType="Button" BasedOn="{StaticResource TopBarSiteButtonStyle}">
-            <Setter Property="Background" Value="#2C2C32" />
+            <Setter Property="Background" Value="#2A2A31" />
             <Setter Property="Foreground" Value="#FFFFFF" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
     </Window.Resources>
 
     <Grid>
-        <!-- Topmost 45px Floating Graphite Bar -->
-        <Border x:Name="FloatingBarPanel"
-                Height="45"
-                VerticalAlignment="Top"
-                Background="#111113"
-                BorderBrush="#26262A"
-                BorderThickness="0,0,0,1"
-                Padding="14,0">
-            <Grid>
+        <!-- Topmost 45px Floating Bar (NO emergency unlock) -->
+        <Grid x:Name="FloatingBarPanel"
+              Height="45"
+              VerticalAlignment="Top"
+              Background="#0F0F11">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="2" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="14,0">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <!-- Timer + Subject -->
+                <!-- App Emblem + Countdown Timer + Subject -->
                 <StackPanel Grid.Column="0"
                             Orientation="Horizontal"
                             VerticalAlignment="Center">
+                    <Image Source="pack://application:,,,/Assets/studylock_256.png"
+                           Width="20"
+                           Height="20"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           Margin="0,0,10,0"
+                           VerticalAlignment="Center" />
+
                     <TextBlock x:Name="TimerText"
                                Text="00:00"
                                FontSize="16"
@@ -84,8 +93,8 @@
                                VerticalAlignment="Center" />
 
                     <Rectangle Width="1"
-                               Height="16"
-                               Fill="#2C2C32"
+                               Height="15"
+                               Fill="#2A2A31"
                                Margin="12,0" />
 
                     <TextBlock x:Name="SubjectTitleText"
@@ -98,10 +107,10 @@
                                VerticalAlignment="Center" />
                 </StackPanel>
 
-                <!-- Segmented Switcher for the 3 Allowed Chrome Sites -->
+                <!-- Segmented 4-Site Switcher: Gemini, NotebookLM, Google AI Studio, YouTube -->
                 <Border Grid.Column="1"
-                        Background="#0B0B0D"
-                        BorderBrush="#242428"
+                        Background="#09090B"
+                        BorderBrush="#232328"
                         BorderThickness="1"
                         CornerRadius="5"
                         Padding="2"
@@ -117,67 +126,70 @@
                                 Style="{StaticResource TopBarSiteButtonStyle}"
                                 Click="NotebookLmNavButton_Click" />
                         <Button x:Name="AiStudioNavButton"
-                                Content="Google AI Studio"
+                                Content="AI Studio"
                                 Style="{StaticResource TopBarSiteButtonStyle}"
                                 Click="AiStudioNavButton_Click" />
+                        <Button x:Name="YouTubeNavButton"
+                                Content="YouTube"
+                                Style="{StaticResource TopBarSiteButtonStyle}"
+                                Click="YouTubeNavButton_Click" />
                     </StackPanel>
                 </Border>
 
-                <!-- Subtle Emergency Unlock Button -->
-                <Button x:Name="EmergencyTriggerButton"
-                        Grid.Column="2"
-                        Content="فك قفل طارئ"
-                        Height="28"
-                        Padding="11,0"
-                        FontSize="11.5"
-                        VerticalAlignment="Center"
-                        Background="Transparent"
-                        Foreground="#A1A1AA"
-                        BorderBrush="#2A2A2E"
-                        BorderThickness="1"
-                        Cursor="Hand"
-                        Click="EmergencyTriggerButton_Click">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <Border x:Name="border"
-                                    Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="4"
-                                    Padding="{TemplateBinding Padding}">
-                                <ContentPresenter HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center" />
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="border" Property="Background" Value="#2A1517" />
-                                    <Setter TargetName="border" Property="BorderBrush" Value="#5C282B" />
-                                    <Setter Property="Foreground" Value="#FCA5A5" />
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
+                <!-- Quiet Locked Indicator (No Emergency Bypass) -->
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Path Data="M7,10 V7 A5,5 0 0 1 17,7 V10 M6,10 H18 A2,2 0 0 1 20,12 V19 A2,2 0 0 1 18,21 H6 A2,2 0 0 1 4,19 V12 A2,2 0 0 1 6,10 Z"
+                          Stroke="#71717A"
+                          StrokeThickness="1.7"
+                          StrokeStartLineCap="Round"
+                          StrokeEndLineCap="Round"
+                          Width="12"
+                          Height="12"
+                          Stretch="Uniform"
+                          Margin="0,0,6,0"
+                          VerticalAlignment="Center" />
+                    <TextBlock Text="جلسة مقفلة"
+                               FontSize="11.5"
+                               Foreground="#71717A"
+                               VerticalAlignment="Center" />
+                </StackPanel>
             </Grid>
-        </Border>
 
-        <!-- End-of-Timer Overlay -->
+            <!-- Edge-to-Edge Live Session Progress Hairline -->
+            <Grid Grid.Row="1" Background="#1E1E22" FlowDirection="LeftToRight">
+                <Border x:Name="ProgressBarFill"
+                        HorizontalAlignment="Left"
+                        Width="0"
+                        Background="{StaticResource AccentAmberBrush}" />
+            </Grid>
+        </Grid>
+
+        <!-- End-of-Timer Overlay (ONLY way to finish or extend) -->
         <Grid x:Name="TimeUpOverlay"
               Visibility="Collapsed"
-              Background="#0B0B0D">
+              Background="#0A0A0C">
             <Border HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Width="440"
                     Background="#141416"
-                    BorderBrush="#2A2A2E"
+                    BorderBrush="#2A2A30"
                     BorderThickness="1"
-                    CornerRadius="6"
-                    Padding="28">
+                    CornerRadius="8"
+                    Padding="30">
                 <StackPanel>
+                    <Image Source="pack://application:,,,/Assets/studylock_256.png"
+                           Width="40"
+                           Height="40"
+                           RenderOptions.BitmapScalingMode="HighQuality"
+                           HorizontalAlignment="Right"
+                           Margin="0,0,0,16" />
+
                     <TextBlock Text="انتهى وقت الجلسة"
-                               FontSize="19"
+                               FontSize="20"
                                FontWeight="SemiBold"
-                               Foreground="#EDEDEF" />
+                               Foreground="#F2F2F4" />
 
                     <TextBlock x:Name="TimeUpSummaryText"
                                Text=""
@@ -186,7 +198,7 @@
                                TextWrapping="Wrap"
                                Margin="0,6,0,22" />
 
-                    <Rectangle Height="1" Fill="#242428" Margin="0,0,0,20" />
+                    <Rectangle Height="1" Fill="#232328" Margin="0,0,0,20" />
 
                     <!-- Option 1: Extend Time -->
                     <TextBlock Text="تمديد الوقت (دقائق إضافية)"
@@ -194,7 +206,7 @@
                                Foreground="#A1A1AA"
                                Margin="0,0,0,8" />
 
-                    <Grid Margin="0,0,0,6">
+                    <Grid Margin="0,0,0,10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="8" />
@@ -214,97 +226,27 @@
                         <Button Grid.Column="2"
                                 Content="تمديد"
                                 Style="{StaticResource PrimaryButtonStyle}"
-                                Padding="20,9"
+                                Padding="22,9"
                                 Click="ExtendSessionButton_Click" />
                     </Grid>
+
+                    <!-- Quick extension presets -->
+                    <UniformGrid Columns="3" Margin="0,0,0,8">
+                        <Button Content="+15 د" Tag="15" Style="{StaticResource PresetButtonStyle}" Margin="0,0,4,0" Click="ExtendPresetButton_Click" />
+                        <Button Content="+30 د" Tag="30" Style="{StaticResource PresetButtonStyle}" Margin="2,0,2,0" Click="ExtendPresetButton_Click" />
+                        <Button Content="+45 د" Tag="45" Style="{StaticResource PresetButtonStyle}" Margin="4,0,0,0" Click="ExtendPresetButton_Click" />
+                    </UniformGrid>
 
                     <TextBlock x:Name="ExtendErrorText"
                                Text=""
                                FontSize="12"
                                Foreground="#F87171"
-                               Margin="0,0,0,16" />
+                               Margin="0,2,0,16" />
 
                     <!-- Option 2: Finish & Save -->
                     <Button Content="إنهاء وحفظ الجلسة"
                             Style="{StaticResource SecondaryButtonStyle}"
                             Click="FinishAndSaveButton_Click" />
-                </StackPanel>
-            </Border>
-        </Grid>
-
-        <!-- Emergency Math Unlock Challenge Overlay -->
-        <Grid x:Name="EmergencyOverlay"
-              Visibility="Collapsed"
-              Background="#0B0B0D">
-            <Border HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Width="410"
-                    Background="#141416"
-                    BorderBrush="#2A2A2E"
-                    BorderThickness="1"
-                    CornerRadius="6"
-                    Padding="28">
-                <StackPanel>
-                    <TextBlock Text="فك القفل الطارئ"
-                               FontSize="17"
-                               FontWeight="SemiBold"
-                               Foreground="#EDEDEF" />
-
-                    <TextBlock Text="أدخل الناتج الصحيح للمسألة التالية. أي إجابة خاطئة تولّد مسألة جديدة."
-                               FontSize="12"
-                               Foreground="#A1A1AA"
-                               TextWrapping="Wrap"
-                               Margin="0,6,0,20" />
-
-                    <Border Background="#0D0D0F"
-                            BorderBrush="#26262A"
-                            BorderThickness="1"
-                            CornerRadius="5"
-                            Padding="16,16"
-                            Margin="0,0,0,14">
-                        <TextBlock x:Name="MathExpressionText"
-                                   Text="(47 × 18) + 365 = ?"
-                                   FontSize="24"
-                                   FontWeight="SemiBold"
-                                   FontFamily="Cascadia Mono, Consolas"
-                                   FlowDirection="LeftToRight"
-                                   Foreground="#F4F4F5"
-                                   HorizontalAlignment="Center" />
-                    </Border>
-
-                    <TextBox x:Name="MathAnswerTextBox"
-                             Style="{StaticResource ModernTextBoxStyle}"
-                             FontSize="17"
-                             FontFamily="Cascadia Mono, Consolas"
-                             FlowDirection="LeftToRight"
-                             HorizontalContentAlignment="Center"
-                             KeyDown="MathAnswerTextBox_KeyDown" />
-
-                    <TextBlock x:Name="MathErrorText"
-                               Text=""
-                               FontSize="12"
-                               Foreground="#F87171"
-                               HorizontalAlignment="Center"
-                               Margin="0,8,0,16"
-                               MinHeight="16" />
-
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="8" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-
-                        <Button Grid.Column="0"
-                                Content="تأكيد"
-                                Style="{StaticResource PrimaryButtonStyle}"
-                                Click="ConfirmEmergencyUnlock_Click" />
-
-                        <Button Grid.Column="2"
-                                Content="إلغاء"
-                                Style="{StaticResource SecondaryButtonStyle}"
-                                Click="CancelEmergencyUnlock_Click" />
-                    </Grid>
                 </StackPanel>
             </Border>
         </Grid>
